@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,14 +27,28 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 20.0
 
     rate_limit_per_minute: int = 60
+
+    # Hosting
+    cors_origins: list[str] = ["*"]  # e.g. ["https://scamshield.example.in"]; not needed when the web app is served by this API
+    web_dist_dir: str = "frontend/dist"  # built React app; served at / when the folder exists
+    docs_enabled: bool = True  # Swagger UI at /docs
     check_cache_seconds: int = 300
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    @field_validator("database_url")
+    @classmethod
+    def async_driver(cls, v: str) -> str:
+        """Hosting providers hand out postgres:// or postgresql:// URLs; SQLAlchemy async needs +asyncpg."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+asyncpg://" + v[len(prefix):]
+        return v
+
     @model_validator(mode="after")
     def no_default_secret_in_prod(self):
-        if self.environment == "prod" and self.jwt_secret.startswith("dev-only"):
-            raise ValueError("Set a real JWT_SECRET in production")
+        if self.environment == "prod" and (self.jwt_secret.startswith(("dev-only", "change-me")) or len(self.jwt_secret) < 32):
+            raise ValueError("Set JWT_SECRET to a random string of at least 32 characters in production")
         return self
 
 

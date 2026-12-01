@@ -75,3 +75,10 @@ class IndianState(enum.StrEnum):
     uttar_pradesh = "Uttar Pradesh"
     uttarakhand = "Uttarakhand"
     west_bengal = "West Bengal"
+
+
+class FeedbackCategory(enum.StrEnum):
+    general = "general"   # "How was your experience?"
+    bug = "bug"           # something didn't work
+    idea = "idea"         # a suggestion
+    result = "result"     # "Was this result helpful?" under a check

@@ -2,15 +2,17 @@ import logging
 import time
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 import app.models  # noqa: F401  (registers all tables on Base.metadata)
-from app.api import analytics, auth, check, reports
+from app.api import analytics, auth, check, feedback, reports
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.db.base import Base
@@ -42,6 +44,7 @@ async def lifespan(app: FastAPI):
     )
     app.state.limiter = SlidingWindowLimiter(s.rate_limit_per_minute)
     app.state.check_cache = TTLCache(s.check_cache_seconds)
+    app.state.feedback_limiter = SlidingWindowLimiter(5)  # 5 feedback messages per minute per user/IP
     app.state.login_guard = LoginGuard(max_failures=5, window_seconds=900)  # per account
     app.state.login_ip_guard = LoginGuard(max_failures=30, window_seconds=900)  # per IP (shared NATs are common)
     log.info("startup complete", extra={"extra_fields": {"env": s.environment, "llm": s.llm_provider}})
@@ -54,8 +57,17 @@ app = FastAPI(
     version="1.0.0",
     description="Detect scam SMS, phone numbers, UPI IDs and links. Crowd-sourced reports + ML + LLM explanations.",
     lifespan=lifespan,
+    docs_url="/docs" if get_settings().docs_enabled else None,
+    redoc_url=None,
 )
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins, allow_methods=["*"], allow_headers=["*"])
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
 
 
 @app.middleware("http")
@@ -64,6 +76,8 @@ async def request_logging(request: Request, call_next):
     started = time.perf_counter()
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id
+    for k, v in SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
     log.info("request", extra={"extra_fields": {
         "request_id": request_id, "method": request.method, "path": request.url.path,
         "status": response.status_code, "ms": round((time.perf_counter() - started) * 1000, 1)}})
@@ -85,7 +99,7 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
     return JSONResponse(status_code=422, content={"detail": "Validation failed", "errors": errors})
 
 
-for r in (auth.router, reports.router, check.router, analytics.router):
+for r in (auth.router, reports.router, check.router, analytics.router, feedback.router):
     app.include_router(r)
 
 
@@ -94,3 +108,23 @@ async def health():
     async with SessionLocal() as db:
         await db.execute(text("SELECT 1"))
     return {"status": "ok", "database": "ok"}
+
+
+# --- Web app ------------------------------------------------------------------
+# In production the built React app (frontend/dist) is served from this same server, so the site and
+# the API share one domain: no CORS, one container, one TLS certificate.
+WEB_DIST = Path(get_settings().web_dist_dir)
+API_PREFIXES = ("v1/", "health", "docs", "openapi.json")
+
+if (WEB_DIST / "index.html").is_file():
+    app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def web_app(path: str):
+        if path.startswith(API_PREFIXES):
+            raise HTTPException(404, "Not found")
+        file = (WEB_DIST / path).resolve()
+        if path and file.is_file() and file.is_relative_to(WEB_DIST.resolve()):
+            return FileResponse(file)  # favicon.svg, robots.txt, ...
+        # Any other path is a page of the single-page app (/app/report, /login, ...)
+        return FileResponse(WEB_DIST / "index.html", headers={"Cache-Control": "no-cache"})

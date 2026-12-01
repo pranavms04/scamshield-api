@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------
+   ScamShield design tokens: "trust" palette
+
+   Blue   = brand, trust, actions you can take (like banking apps)
+   Green  = safe / done / verified good
+   Amber  = be careful
+   Red    = danger / scam
+   These meanings never change anywhere in the app, and colour is
+   always paired with an icon and words (never colour alone).
+   All text colours pass WCAG AA (4.5:1) on their backgrounds.
+   --------------------------------------------------------------- */
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  /* Surfaces: cool, clean whites */
+  --color-paper: #F4F7FB;
+  --color-surface: #FFFFFF;
+  --color-sunken: #EBF0F6;
+  --color-line: #DDE4EE;
+  --color-line-strong: #C3CDDB;
+
+  /* Text */
+  --color-ink: #0F1B2D;     /* 16.8:1 on white */
+  --color-ink-2: #3A4A5F;   /* 9.3:1 */
+  --color-ink-3: #56657A;   /* 6.0:1 */
+
+  /* Brand: trust blue */
+  --color-brand: #1A4FD6;       /* 6.3:1 with white text */
+  --color-brand-hover: #1540B0;
+  --color-brand-soft: #E7EEFD;
+  --color-brand-ink: #123A9E;
+
+  /* Meaning colours */
+  --color-safe: #137A45;
+  --color-safe-soft: #E3F5EA;
+  --color-warn: #9A5300;
+  --color-warn-soft: #FFF3DD;
+  --color-danger: #B3261E;
+  --color-danger-soft: #FDECEA;
+
+  --shadow-card: 0 1px 2px rgb(15 27 45 / 0.05), 0 1px 3px rgb(15 27 45 / 0.06);
+  --shadow-pop: 0 10px 30px rgb(15 27 45 / 0.14), 0 2px 6px rgb(15 27 45 / 0.06);
+
+  --animate-rise: rise 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-wrap: break-word;
+  }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.01em; line-height: 1.2; }
+  p { text-wrap: pretty; }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--color-brand) 55%, transparent); outline-offset: 2px; }
+  ::selection { background: #CFDCFB; }
+  /* 16px+ on inputs stops iOS Safari zooming in on focus */
+  input, select, textarea { font-size: max(16px, 1em); }
+}
+
+@utility tabular { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

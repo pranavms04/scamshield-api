@@ -1,0 +1,59 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react'
+import { api } from './api'
+import { clearSession, getToken, onSessionChange, saveSession } from './session'
+import type { Token, User } from './types'
+
+interface AuthState {
+  user: User | null
+  loading: boolean
+  signIn: (username: string, password: string) => Promise<void>
+  signOut: () => void
+}
+
+const AuthContext = createContext<AuthState | null>(null)
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient()
+  const token = useSyncExternalStore(onSessionChange, getToken)
+
+  const me = useQuery({
+    queryKey: ['me', token],
+    queryFn: () => api.get<User>('/v1/auth/me'),
+    enabled: !!token,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
+
+  // Wipe every cached query when the signed-in user changes
+  useEffect(() => {
+    if (!token) qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
+  }, [token, qc])
+
+  const signIn = useCallback(async (username: string, password: string) => {
+    const body = new URLSearchParams({ username, password, grant_type: 'password' })
+    const t = await api.post<Token>('/v1/auth/login', body, { auth: false })
+    saveSession(t.access_token, t.expires_in)
+  }, [])
+
+  const signOut = useCallback(() => {
+    clearSession()
+    qc.clear()
+  }, [qc])
+
+  const user = token ? (me.data ?? null) : null
+  const value = useMemo<AuthState>(() => ({
+    user,
+    loading: !!token && me.isPending,
+    signIn,
+    signOut,
+  }), [user, token, me.isPending, signIn, signOut])
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export function useAuth(): AuthState {
+  const ctx = useContext(AuthContext)
+  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>')
+  return ctx
+}

@@ -1,7 +1,16 @@
 .venv
 .git
+.github
+.claude
 __pycache__
 *.db
 .env
+.env.*
+!.env.example
 .pytest_cache
 .ruff_cache
+ml/model.joblib
+frontend/node_modules
+frontend/dist
+tests
+deploy/data

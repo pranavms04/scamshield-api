@@ -36,7 +36,7 @@ async def create_report(payload: ReportCreate, user: User = Depends(get_current_
         await db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT,
                             f"You already have a pending report (#{already_pending}) for this {payload.entity_type.value}")
-    report = Report(entity_id=entity.id, reporter_id=user.id, scam_type=payload.scam_type,
+    report = Report(entity=entity, reporter_id=user.id, scam_type=payload.scam_type,
                     description=payload.description, message_text=payload.message_text)
     db.add(report)
     await db.commit()
@@ -102,5 +102,7 @@ async def decide(report_id: Annotated[int, Path(ge=1, le=MAX_DB_ID)], decision: 
     await db.commit()
     await db.refresh(report)
     if report.status == ReportStatus.verified:
+        # Cached /check results may say "safe" for this number; drop them so the warning shows at once
+        request.app.state.check_cache.clear()
         background.add_task(add_pattern_from_report, report.id, request.app.state.embedder)
     return report

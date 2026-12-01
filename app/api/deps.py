@@ -41,6 +41,16 @@ async def get_current_user(token: str | None = Depends(oauth2_scheme), db: Async
     return await _user_from_token(token, db)
 
 
+async def get_optional_user(token: str | None = Depends(oauth2_scheme), db: AsyncSession = Depends(get_db)) -> User | None:
+    """The signed-in user if a valid token was sent, otherwise None (for endpoints open to guests)."""
+    if not token:
+        return None
+    try:
+        return await _user_from_token(token, db)
+    except HTTPException:
+        return None
+
+
 def require_role(*roles: Role):
     """Usage: Depends(require_role(Role.moderator, Role.admin))"""
     async def checker(user: User = Depends(get_current_user)) -> User:

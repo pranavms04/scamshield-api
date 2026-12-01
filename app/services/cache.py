@@ -21,3 +21,6 @@ class TTLCache:
         if len(self._data) >= self.max_items:
             self._data.pop(next(iter(self._data)))  # evict oldest inserted
         self._data[key] = (time.monotonic() + self.ttl, value)
+
+    def clear(self) -> None:
+        self._data.clear()

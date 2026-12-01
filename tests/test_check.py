@@ -66,3 +66,15 @@ def test_rate_limit(client):
     client.app.state.limiter.per_minute = 3
     codes = [client.post("/v1/check", json={"message": f"m{i}"}, headers=h).status_code for i in range(4)]
     assert codes == [200, 200, 200, 429]
+
+
+def test_verifying_a_report_clears_stale_cached_results(client):
+    citizen, mod = register_and_login(client), make_moderator(client)
+    before = client.post("/v1/check", json={"phone": "7012345678"}, headers=citizen).json()
+    assert before["verdict"] == "likely_safe"
+    rid = client.post("/v1/reports", headers=citizen, json={
+        "entity_type": "phone", "entity_value": "7012345678", "scam_type": "impersonation",
+        "description": "Called pretending to be from the electricity board"}).json()["id"]
+    client.post(f"/v1/moderation/reports/{rid}/decision", json={"status": "verified"}, headers=mod)
+    after = client.post("/v1/check", json={"phone": "7012345678"}, headers=citizen).json()
+    assert not after["cached"] and after["risk_score"] > before["risk_score"]

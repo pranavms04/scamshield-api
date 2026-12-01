@@ -15,7 +15,7 @@ log = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """You are a fraud-prevention assistant for Indian users.
 Given a message and detection signals, respond ONLY with JSON:
-{"scam_type": one of %s, "red_flags": [short strings], "advice": "2-3 sentences, simple English"}.
+{"scam_type": one of %s, "red_flags": [short strings], "advice": "2-3 short sentences in very simple English"}.
 Never ask the user to click links or share OTP/PIN. If it looks safe, say so in advice.""" % [t.value for t in ScamType]
 
 KEYWORD_TO_TYPE = [
@@ -35,10 +35,11 @@ class RuleExplainer:
         lower = text.lower()
         scam_type = next((t for kw, t in KEYWORD_TO_TYPE if kw in lower), ScamType.other)
         if score >= 0.4:
-            advice = ("Do not click links, share OTP/PIN, or pay anyone. Contact the organisation through its "
-                      "official app or number. Report it at cybercrime.gov.in or call 1930.")
+            advice = ("Don’t click any link, share your OTP or PIN, or send money. If it claims to be from a company, "
+                      "call them on the number from their official website or the back of your card. "
+                      "Lost money? Call 1930 right away.")
         else:
-            advice = "No strong scam signals found. Still, never share OTP or UPI PIN with anyone."
+            advice = "We didn’t find any warning signs. Still, never share your OTP or UPI PIN with anyone."
         return Explanation(scam_type=scam_type, red_flags=flags, advice=advice, source="rules")
 
 

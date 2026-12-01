@@ -65,6 +65,23 @@ docker compose exec api python -m scripts.seed
 
 Demo logins: `moderator@scamshield.dev` / `admin@scamshield.dev`, password `ChangeMe123!`.
 
+## Web app
+
+A React + TypeScript frontend lives in [`frontend/`](frontend): landing page, sign-up/sign-in, message check with an
+explainable verdict, number/UPI/link lookup, scam reporting, "My reports", a moderator review queue, insights charts,
+API-key management and profile settings.
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173, forwards /v1 to the API on :8000
+```
+
+Start the API first (either way from "Run it" above). `npm run build` writes a static build to `frontend/dist`.
+
+Design: paper-and-ink palette with one navy brand colour; risk colours always come with a text label and icon;
+IBM Plex Sans/Mono; WCAG AA contrast, visible focus, keyboard-friendly, reduced-motion aware, mobile-first.
+
 ## Test
 
 ```bash

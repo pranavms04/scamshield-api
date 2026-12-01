@@ -24,5 +24,6 @@ class Report(TimestampMixin, Base):
     moderator_note: Mapped[str | None] = mapped_column(String(500))
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    entity: Mapped["Entity"] = relationship(back_populates="reports")  # noqa: F821
+    # selectin: always load the entity with a report (one extra IN query per batch, safe with async sessions)
+    entity: Mapped["Entity"] = relationship(back_populates="reports", lazy="selectin")  # noqa: F821
     reporter: Mapped["User"] = relationship(back_populates="reports", foreign_keys=[reporter_id])  # noqa: F821

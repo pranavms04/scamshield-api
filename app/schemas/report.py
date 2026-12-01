@@ -29,13 +29,23 @@ class ReportCreate(StrictModel):
         return self
 
 
+class EntityBrief(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    type: EntityType
+    value: str
+
+
 class ReportRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     entity_id: int
+    entity: EntityBrief
     scam_type: ScamType
     description: str
+    message_text: str | None
     status: ReportStatus
+    moderator_note: str | None
+    reviewed_at: datetime | None
     created_at: datetime
 
 
