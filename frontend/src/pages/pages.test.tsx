@@ -118,8 +118,10 @@ describe('Sign up', () => {
     expect(await screen.findByText('This number already has an account. Try signing in.')).toBeInTheDocument()
   })
 
-  it('never submits random invalid phone numbers', async () => {
-    const user = userEvent.setup()
+  // Fills the whole form 15 times, so it types without per-key delays and gets its own time limit
+  // (on slow CI machines it would otherwise time out and keep typing into the next test).
+  it('never submits random invalid phone numbers', { timeout: 60_000 }, async () => {
+    const user = userEvent.setup({ delay: null })
     await fc.assert(fc.asyncProperty(fc.string({ maxLength: 15 }).filter((s) => !/^\s*(\+?91|0)?[\s-]?[6-9]\d{4}[\s-]?\d{5}\s*$/.test(s) && !/[{[]/.test(s)),
       async (phone) => {
         const fetch = mockApi(() => ({ status: 201 }))

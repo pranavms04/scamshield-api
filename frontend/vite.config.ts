@@ -12,6 +12,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    testTimeout: 20_000, // CI runners are several times slower than a laptop
   },
   server: {
     port: 5173,
