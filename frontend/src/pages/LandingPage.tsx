@@ -105,7 +105,7 @@ export default function LandingPage() {
               </p>
             </div>
             <div className="pointer-events-none select-none" aria-label="Example result">
-              <VerdictPanel result={SPECIMEN} compact />
+              <VerdictPanel result={SPECIMEN} preview />
             </div>
             <p className="mt-2 text-center text-xs text-ink-3">An example answer. The sender name looks real, but the link is fake.</p>
           </div>

@@ -135,7 +135,13 @@ export function ReputationLine({ rep }: { rep: EntityReputation }) {
   return <span className="text-sm text-ink-3">No reports yet</span>
 }
 
-export function VerdictPanel({ result, compact }: { result: CheckResponse; compact?: boolean }) {
+/**
+ * compact: no "how we checked" details (used inside small spaces).
+ * preview: the answer, the meter and the reasons only; for the home page example, where the full panel is
+ * twice as tall as the text beside it.
+ */
+export function VerdictPanel({ result, compact, preview }: { result: CheckResponse; compact?: boolean; preview?: boolean }) {
+  compact = compact || preview
   const tone = TONE[result.verdict]
   const copy = COPY[result.verdict]
   const { signals, explanation } = result
@@ -170,6 +176,7 @@ export function VerdictPanel({ result, compact }: { result: CheckResponse; compa
         <RiskScale score={result.risk_score} />
       </div>
 
+      {!preview && (<>
       {/* 2. What to do */}
       <section className="mx-5 mt-6 sm:mx-6">
         <h3 className="font-semibold text-ink">What you should do</h3>
@@ -185,6 +192,8 @@ export function VerdictPanel({ result, compact }: { result: CheckResponse; compa
           <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{explanation.advice}</p>
         )}
       </section>
+
+      </>)}
 
       {/* 3. Why */}
       {signals.rule_flags.length > 0 && (
@@ -205,7 +214,7 @@ export function VerdictPanel({ result, compact }: { result: CheckResponse; compa
       )}
 
       {/* 4. Numbers, UPI IDs and links */}
-      {entities.length > 0 && (
+      {!preview && entities.length > 0 && (
         <section className="mx-5 mt-6 sm:mx-6">
           <h3 className="font-semibold text-ink">Numbers, UPI IDs and links we found</h3>
           <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
