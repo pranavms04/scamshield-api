@@ -4,7 +4,7 @@
  * - Turns the API's error shapes into one ApiError with per-field messages,
  *   so forms can show each error next to the field it belongs to.
  */
-import { clearSession, getToken } from './session'
+import { clearSession, forgetDevice, getToken, rememberDevice, saveSession } from './session'
 
 export interface FieldError { field: string; message: string }
 
@@ -32,8 +32,39 @@ export class ApiError extends Error {
 }
 
 type Body = Record<string, unknown> | URLSearchParams | undefined
+type Opts = { auth?: boolean; retried?: boolean }
 
-async function request<T>(method: string, path: string, body?: Body, opts: { auth?: boolean } = {}): Promise<T> {
+// Endpoints whose 401 means "wrong details", not "session expired": never answer them with a refresh
+const NO_REFRESH = ['/v1/auth/login', '/v1/auth/refresh', '/v1/auth/logout']
+
+let refreshing: Promise<boolean> | null = null
+
+/**
+ * Swap the HttpOnly refresh cookie for a new access token. Shared by every caller at the same moment (page load,
+ * a 401, the expiry timer, several tabs' requests), so only one refresh request is in flight per tab.
+ */
+export function refreshSession(): Promise<boolean> {
+  refreshing ??= (async () => {
+    try {
+      const res = await fetch('/v1/auth/refresh', { method: 'POST', headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+      if (!res.ok) {
+        if (res.status === 401) { clearSession(); forgetDevice() }
+        return false
+      }
+      const t = (await res.json()) as { access_token: string; expires_in: number }
+      saveSession(t.access_token, t.expires_in)
+      rememberDevice()
+      return true
+    } catch {
+      return false // offline: keep whatever we have and try again later
+    } finally {
+      refreshing = null
+    }
+  })()
+  return refreshing
+}
+
+async function request<T>(method: string, path: string, body?: Body, opts: Opts = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   const token = getToken()
   if (token && opts.auth !== false) headers.Authorization = `Bearer ${token}`
@@ -49,7 +80,7 @@ async function request<T>(method: string, path: string, body?: Body, opts: { aut
 
   let res: Response
   try {
-    res = await fetch(path, { method, headers, body: payload })
+    res = await fetch(path, { method, headers, body: payload, credentials: 'same-origin' })
   } catch {
     throw new ApiError(0, 'Cannot reach the ScamShield server. Check your connection and try again.')
   }
@@ -58,8 +89,11 @@ async function request<T>(method: string, path: string, body?: Body, opts: { aut
   const data = await res.json().catch(() => null)
   if (res.ok) return data as T
 
-  // Session expired or revoked: drop it so the app routes back to sign-in
-  if (res.status === 401 && token && opts.auth !== false) clearSession()
+  // Access token expired or revoked: try the refresh cookie once, then give up and route back to sign-in
+  if (res.status === 401 && opts.auth !== false && !opts.retried && !NO_REFRESH.includes(path)) {
+    if (await refreshSession()) return request<T>(method, path, body, { ...opts, retried: true })
+    if (token) clearSession()
+  }
 
   const retry = Number(res.headers.get('Retry-After')) || null
   if (res.status === 422 && data && Array.isArray(data.errors)) {
@@ -80,7 +114,7 @@ function defaultMessage(status: number): string {
 
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body?: Body, opts?: { auth?: boolean }) => request<T>('POST', path, body, opts),
+  post: <T>(path: string, body?: Body, opts?: Opts) => request<T>('POST', path, body, opts),
   patch: <T>(path: string, body: Body) => request<T>('PATCH', path, body),
   del: <T>(path: string) => request<T>('DELETE', path),
 }

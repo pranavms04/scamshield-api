@@ -20,6 +20,7 @@ export default function LoginPage() {
 
   const [username, setUsername] = useState(justRegistered ?? '')
   const [password, setPassword] = useState('')
+  const [remember, setRemember] = useState(true)
   const [errors, setErrors] = useState<{ username?: string; password?: string }>({})
   const [formError, setFormError] = useState<{ title: string; body: ReactNode; tone: 'danger' | 'warning' } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -41,7 +42,7 @@ export default function LoginPage() {
     if (!validate()) return
     setBusy(true)
     try {
-      await signIn(username.trim(), password)
+      await signIn(username.trim(), password, remember)
       navigate(from, { replace: true })
     } catch (err) {
       if (!(err instanceof ApiError)) throw err
@@ -94,7 +95,17 @@ export default function LoginPage() {
           maxLength={64}
           autoFocus={!!justRegistered}
         />
-        <Link to="/forgot-password" className="-mt-2 self-end text-sm font-medium text-brand underline-offset-2 hover:underline">Forgot password?</Link>
+        <div className="-mt-1 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <label className="flex cursor-pointer items-start gap-2.5 text-sm text-ink-2">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)}
+              className="mt-0.5 size-[18px] shrink-0 cursor-pointer accent-brand" aria-describedby="remember-hint" />
+            <span>
+              Keep me signed in on this device
+              <span id="remember-hint" className="block text-xs text-ink-3">Untick on a shared or public computer.</span>
+            </span>
+          </label>
+          <Link to="/forgot-password" className="text-sm font-medium text-brand underline-offset-2 hover:underline">Forgot password?</Link>
+        </div>
         <Button type="submit" loading={busy} className="mt-1 w-full">{busy ? 'Signing in…' : 'Sign in'}</Button>
       </form>
     </AuthLayout>

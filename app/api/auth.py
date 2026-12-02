@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from email_validator import EmailNotValidError, validate_email
-from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Path, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Path, Request, Response, status
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -26,6 +26,7 @@ from app.schemas.auth import (
     UserUpdate,
 )
 from app.schemas.common import MAX_DB_ID
+from app.services import sessions
 from app.services.mailer import password_changed_email
 from app.services.normalize import normalize_phone
 
@@ -94,10 +95,13 @@ async def login(
     request: Request,
     username: Annotated[str, Form(min_length=3, max_length=254, description="Email or mobile number")],
     password: Annotated[str, Form(min_length=1, max_length=PASSWORD_MAX)],
+    response: Response,
     grant_type: Annotated[str | None, Form(pattern="^password$")] = None,
+    remember: Annotated[bool, Form(description="Keep this device signed in until sign-out")] = True,
     db: AsyncSession = Depends(get_db),
 ):
-    """OAuth2 password form (works with Swagger's Authorize button). `username` = email or mobile number."""
+    """OAuth2 password form (works with Swagger's Authorize button). `username` = email or mobile number.
+    Also sets an HttpOnly refresh cookie so the website can keep this device signed in (see app/services/sessions.py)."""
     column, value = _login_identifier(username.strip())
     guard_keys = (f"acct:{column}:{value}",)
     ip_keys = (f"ip:{request.client.host if request.client else 'unknown'}",)
@@ -115,6 +119,7 @@ async def login(
     if not user.is_active:  # only revealed to someone who knows the password
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This account has been disabled")
     request.app.state.login_guard.reset(*guard_keys)
+    await sessions.start(db, response, user, persistent=remember, request=request)
     return issue_token(user)
 
 
@@ -139,7 +144,7 @@ async def update_me(payload: UserUpdate, user: User = Depends(get_current_user),
 
 
 @router.post("/auth/change-password", response_model=Token)
-async def change_password(payload: PasswordChange, request: Request, background: BackgroundTasks,
+async def change_password(payload: PasswordChange, request: Request, response: Response, background: BackgroundTasks,
                           user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Change your password. Signs you out on every other device; returns a fresh token for this one."""
     if not verify_password(payload.current_password, user.password_hash):
@@ -149,6 +154,7 @@ async def change_password(payload: PasswordChange, request: Request, background:
     user.password_hash = hash_password(payload.new_password)
     user.token_version += 1
     await db.commit()
+    await sessions.restart_everywhere(db, request, response, user)
     s = get_settings()
     background.add_task(request.app.state.mailer.send, password_changed_email(user.email, user.full_name, s.contact_email))
     return issue_token(user)

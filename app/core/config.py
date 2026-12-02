@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from typing import Literal
 
@@ -17,6 +18,8 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-only-secret-change-me-in-production-please"
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 60
+    # "Keep me signed in": a device stays signed in until sign-out, as long as it's used at least this often
+    refresh_token_days: int = 30
 
     embedder: Literal["hashing", "sentence-transformers"] = "hashing"
     embedding_dim: int = 384
@@ -55,6 +58,12 @@ class Settings(BaseSettings):
     # a retrained model survives redeploys; when it's empty the app uses the model built into the image.
     model_dir: str = "ml/live"
 
+    # For hosts without a shell or cron (e.g. Render free): see app/services/bootstrap.py
+    bootstrap_on_startup: bool = False
+    admin_email: str = ""
+    admin_password: str = ""
+    feeds_refresh_hours: int = 0   # 0 = off (use scripts/import_feeds.py on a schedule instead)
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @field_validator("database_url")
@@ -70,14 +79,25 @@ class Settings(BaseSettings):
     def no_default_secret_in_prod(self):
         if self.environment == "prod" and (self.jwt_secret.startswith(("dev-only", "change-me")) or len(self.jwt_secret) < 32):
             raise ValueError("Set JWT_SECRET to a random string of at least 32 characters in production")
-        if self.mail_provider == "smtp" and not self.smtp_host:
-            raise ValueError("MAIL_PROVIDER=smtp needs SMTP_HOST (and usually SMTP_USERNAME / SMTP_PASSWORD)")
         return self
+
+    @model_validator(mode="after")
+    def hosting_defaults(self):
+        # Render (and some other hosts) tell the app its public address; use it for email links if PUBLIC_URL isn't set
+        if self.public_url == "http://localhost:5173" and os.getenv("RENDER_EXTERNAL_URL"):
+            self.public_url = os.environ["RENDER_EXTERNAL_URL"]
+        return self
+
+    @property
+    def smtp_ready(self) -> bool:
+        """SMTP chosen AND configured. If SMTP_HOST is missing the app still starts (a first test deploy often has no
+        email provider yet) and falls back to logging emails; "Forgot password" then tells people whom to contact."""
+        return self.mail_provider == "smtp" and bool(self.smtp_host)
 
     @property
     def email_enabled(self) -> bool:
         """Can we actually deliver email? (console only logs it, which is fine in development)"""
-        return self.mail_provider == "smtp" or self.environment != "prod"
+        return self.smtp_ready or self.environment != "prod"
 
 
 @lru_cache

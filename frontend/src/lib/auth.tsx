@@ -1,14 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
-import { api } from './api'
-import { clearSession, getToken, onSessionChange, saveSession } from './session'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { api, refreshSession } from './api'
+import { clearSession, deviceRemembered, forgetDevice, getExpiry, getToken, onSessionChange, rememberDevice, saveSession } from './session'
 import type { Token, User } from './types'
 
 interface AuthState {
   user: User | null
   loading: boolean
-  signIn: (username: string, password: string) => Promise<void>
-  signOut: () => void
+  signIn: (username: string, password: string, remember?: boolean) => Promise<void>
+  signOut: () => Promise<void>
   /** Swap in a new token for the same user (after a password change or "sign out everywhere") without a loading flash. */
   replaceToken: (t: Token) => void
 }
@@ -18,9 +18,33 @@ const AuthContext = createContext<AuthState | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient()
   const token = useSyncExternalStore(onSessionChange, getToken)
+  // A new tab or reopened browser has no access token yet, but may have the refresh cookie: restore before routing
+  const [restoring, setRestoring] = useState(() => !getToken() && deviceRemembered())
+  useEffect(() => {
+    if (restoring) void refreshSession().finally(() => setRestoring(false))
+  }, [restoring])
 
+  // Stay signed in: refresh a minute before the access token expires, and when the tab comes back into view
+  // (timers don't run while a laptop sleeps, so the token may have expired in the meantime).
+  useEffect(() => {
+    if (!token) return
+    const expiry = getExpiry()
+    const timer = expiry ? window.setTimeout(() => void refreshSession(), Math.max(0, expiry - Date.now() - 60_000)) : undefined
+    return () => window.clearTimeout(timer)
+  }, [token])
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || !deviceRemembered()) return
+      const expiry = getExpiry()
+      if (!expiry || expiry - Date.now() < 2 * 60_000) void refreshSession()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+
+  // Keyed per signed-in session, not per token: a refreshed token for the same user keeps the profile (no flash)
   const me = useQuery({
-    queryKey: ['me', token],
+    queryKey: ['me'],
     queryFn: () => api.get<User>('/v1/auth/me'),
     enabled: !!token,
     staleTime: 5 * 60_000,
@@ -32,36 +56,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // on "loading"), and a fresh token for the same user (password change) shouldn't throw away their data.
   const previousToken = useRef(token)
   useEffect(() => {
-    if (previousToken.current && !token) {
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
-    }
+    if (previousToken.current && !token) qc.removeQueries()
     previousToken.current = token
   }, [token, qc])
 
-  const signIn = useCallback(async (username: string, password: string) => {
-    const body = new URLSearchParams({ username, password, grant_type: 'password' })
+  const signIn = useCallback(async (username: string, password: string, remember = true) => {
+    const body = new URLSearchParams({ username, password, grant_type: 'password', remember: String(remember) })
     const t = await api.post<Token>('/v1/auth/login', body, { auth: false })
+    qc.removeQueries({ queryKey: ['me'] })
     saveSession(t.access_token, t.expires_in)
-  }, [])
+    rememberDevice()
+  }, [qc])
 
-  const signOut = useCallback(() => {
+  const signOut = useCallback(async () => {
+    try {
+      await api.post('/v1/auth/logout', undefined, { auth: false }) // revokes the refresh cookie on the server
+    } catch { /* offline: still sign out here */ }
+    forgetDevice()
     clearSession()
     qc.clear()
   }, [qc])
 
+  // Same user, new token (password change, "sign out others"): keep their data
   const replaceToken = useCallback((t: Token) => {
-    if (me.data) qc.setQueryData(['me', t.access_token], me.data)
     saveSession(t.access_token, t.expires_in)
-  }, [me.data, qc])
+  }, [])
 
   const user = token ? (me.data ?? null) : null
   const value = useMemo<AuthState>(() => ({
     user,
-    loading: !!token && me.isPending,
+    loading: restoring || (!!token && me.isPending),
     signIn,
     signOut,
     replaceToken,
-  }), [user, token, me.isPending, signIn, signOut, replaceToken])
+  }), [user, token, restoring, me.isPending, signIn, signOut, replaceToken])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

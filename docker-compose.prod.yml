@@ -37,6 +37,9 @@ services:
       CORS_ORIGINS: '["https://${DOMAIN}"]'
       DOCS_ENABLED: ${DOCS_ENABLED:-false}
       PUBLIC_URL: https://${DOMAIN}
+      BOOTSTRAP_ON_STARTUP: "true"   # loads the known-scam library; creates the first admin if ADMIN_* are set
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       CONTACT_EMAIL: ${CONTACT_EMAIL:?Set CONTACT_EMAIL (shown on the Privacy page)}
       GRIEVANCE_OFFICER: ${GRIEVANCE_OFFICER:-}
       MAIL_PROVIDER: ${MAIL_PROVIDER:-console}

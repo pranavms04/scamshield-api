@@ -5,7 +5,7 @@ import { AuthLayout } from '../components/AuthLayout'
 import { PasswordChecklist } from '../components/PasswordChecklist'
 import { Alert, Button, ButtonLink, PasswordField } from '../components/ui'
 import { ApiError, api } from '../lib/api'
-import { clearSession } from '../lib/session'
+import { clearSession, forgetDevice } from '../lib/session'
 import { usePageTitle } from '../lib/usePageTitle'
 import { passwordOk, passwordRules } from '../lib/validation'
 
@@ -29,6 +29,7 @@ export default function ResetPasswordPage() {
     mutationFn: () => api.post('/v1/auth/reset-password', { token, new_password: pw, confirm_new_password: confirm }, { auth: false }),
     onSuccess: () => {
       clearSession() // every session was signed out; start clean
+      forgetDevice()
       navigate('/login', { replace: true, state: { passwordReset: true } })
     },
     onError: (err) => {

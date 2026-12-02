@@ -2,7 +2,7 @@
 download your data and delete your account (rights to access and erasure under India's DPDP Act, 2023)."""
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,10 +12,11 @@ from app.api.deps import get_current_user
 from app.core.config import get_settings
 from app.core.security import generate_reset_token, hash_api_key, hash_password, verify_password
 from app.db.session import get_db
-from app.models import ApiKey, CheckLog, Feedback, PasswordResetToken, Report, User
+from app.models import ApiKey, CheckLog, Feedback, PasswordResetToken, RefreshToken, Report, User
 from app.models.enums import ReportStatus
 from app.schemas.account import DeleteAccount, ForgotPassword, Message, ResetPassword, SiteInfo
 from app.schemas.auth import Token
+from app.services import sessions
 from app.services.mailer import password_changed_email, reset_email
 
 router = APIRouter(prefix="/v1", tags=["account"])
@@ -85,6 +86,7 @@ async def reset_password(payload: ResetPassword, request: Request, background: B
     user.token_version += 1
     row.used_at = now
     await db.commit()
+    await sessions.end_all(db, user.id)  # every device signs in again with the new password
     # A forgotten password often follows lockouts; let them sign in straight away
     request.app.state.login_guard.reset(f"acct:email:{user.email}", f"acct:phone:{user.phone}")
     s = get_settings()
@@ -92,11 +94,27 @@ async def reset_password(payload: ResetPassword, request: Request, background: B
     return Message(detail="Your password has been changed. Please sign in with your new password.")
 
 
+@router.post("/auth/refresh", response_model=Token)
+async def refresh(request: Request, response: Response, db: AsyncSession = Depends(get_db)):
+    """Swap the HttpOnly refresh cookie for a new access token (and a new cookie). The website calls this on load,
+    when the access token is about to expire, and after a 401; it's how people stay signed in until they sign out."""
+    user = await sessions.rotate(db, request, response)
+    return issue_token(user)
+
+
+@router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(request: Request, response: Response, db: AsyncSession = Depends(get_db)):
+    """Sign this device out: revokes its refresh token and removes the cookie. Works even if the access token expired."""
+    await sessions.end(db, request, response)
+
+
 @router.post("/auth/logout-all", response_model=Token)
-async def logout_everywhere(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def logout_everywhere(request: Request, response: Response, user: User = Depends(get_current_user),
+                            db: AsyncSession = Depends(get_db)):
     """Sign out on every other device (for a lost phone or shared computer). Returns a fresh token for this device."""
     user.token_version += 1
     await db.commit()
+    await sessions.restart_everywhere(db, request, response, user)
     return issue_token(user)
 
 
@@ -127,7 +145,8 @@ async def export_my_data(user: User = Depends(get_current_user), db: AsyncSessio
 
 
 @router.post("/auth/delete-account", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_account(payload: DeleteAccount, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+async def delete_account(payload: DeleteAccount, response: Response, user: User = Depends(get_current_user),
+                         db: AsyncSession = Depends(get_db)):
     """Permanently delete your account and personal details.
 
     Reports that our team already CONFIRMED as scams are kept without your name, because they protect other people
@@ -142,6 +161,8 @@ async def delete_account(payload: DeleteAccount, user: User = Depends(get_curren
     await db.execute(delete(Feedback).where(Feedback.user_id == uid))
     await db.execute(update(CheckLog).where(CheckLog.user_id == uid).values(user_id=None))
     await db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == uid))
+    await db.execute(delete(RefreshToken).where(RefreshToken.user_id == uid))
     await db.execute(delete(ApiKey).where(ApiKey.owner_id == uid))
     await db.execute(delete(User).where(User.id == uid))
     await db.commit()
+    sessions.clear_cookie(response)

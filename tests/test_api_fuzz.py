@@ -204,6 +204,18 @@ def test_fuzz_feed_parsers(api, text):
         assert item.value
 
 
+@FUZZ
+@given(nasty_text)
+def test_fuzz_refresh_cookie(api, value):
+    value = "".join(ch for ch in value if 33 <= ord(ch) < 127 and ch not in ';,"\\')  # what a cookie can carry
+    api.cookies.clear()
+    if value:
+        api.cookies.set("ss_refresh", value, path="/v1/auth")
+    ok(api.post("/v1/auth/refresh"))
+    ok(api.post("/v1/auth/logout"))
+    api.cookies.clear()
+
+
 # --- Valid random input always works end to end -------------------------------------------
 digits = st.from_regex(r"[6-9][0-9]{9}", fullmatch=True)
 scam_types = st.sampled_from(["kyc_update", "fake_job", "lottery_prize", "upi_collect", "loan_app",

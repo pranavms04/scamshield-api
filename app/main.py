@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 import uuid
@@ -17,6 +18,7 @@ from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
+from app.services.bootstrap import bootstrap, feeds_loop
 from app.services.cache import TTLCache
 from app.services.classifier import ScamClassifier
 from app.services.embeddings import build_embedder
@@ -54,9 +56,14 @@ async def lifespan(app: FastAPI):
                                              message="We've already sent a few reset emails to this address. "
                                                      "Please check your inbox and spam folder, or try again in an hour.")
     if s.environment == "prod" and not s.email_enabled:
-        log.warning("MAIL_PROVIDER is not set to smtp: password reset emails cannot be delivered")
+        log.warning("Email isn't set up (MAIL_PROVIDER=smtp + SMTP_HOST): password reset emails cannot be delivered")
+    if s.bootstrap_on_startup:
+        await bootstrap(app.state.embedder, s.admin_email, s.admin_password)
+    feeds_task = asyncio.create_task(feeds_loop(s.feeds_refresh_hours)) if s.feeds_refresh_hours > 0 else None
     log.info("startup complete", extra={"extra_fields": {"env": s.environment, "llm": s.llm_provider}})
     yield
+    if feeds_task:
+        feeds_task.cancel()
     await engine.dispose()
 
 

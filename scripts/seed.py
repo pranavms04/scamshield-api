@@ -8,7 +8,6 @@ Run:  python -m scripts.seed
 import asyncio
 import os
 
-import pandas as pd
 from sqlalchemy import select
 
 import app.models  # noqa: F401
@@ -16,10 +15,10 @@ from app.core.config import get_settings
 from app.core.security import hash_password
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
-from app.models import ScamPattern, User
-from app.models.enums import Role, ScamType
+from app.models import User
+from app.models.enums import Role
+from app.services.bootstrap import ensure_pattern_library
 from app.services.embeddings import build_embedder
-from app.services.llm import KEYWORD_TO_TYPE
 
 DEMO_USERS = [("admin@scamshield.dev", Role.admin), ("moderator@scamshield.dev", Role.moderator)]
 
@@ -42,13 +41,8 @@ async def main() -> None:
             if not (await db.execute(select(User).where(User.email == email))).scalar_one_or_none():
                 db.add(User(email=email, password_hash=hash_password(password), role=role, full_name=role.value.title()))
                 print(f"Created {role.value} account {email}")
-        if not (await db.execute(select(ScamPattern).limit(1))).first():
-            scams = pd.read_csv("ml/data/seed_messages.csv").query("label == 1").text.tolist()
-            vectors = embedder.embed(scams)
-            for text, vec in zip(scams, vectors, strict=True):
-                stype = next((t for kw, t in KEYWORD_TO_TYPE if kw in text.lower()), ScamType.other)
-                db.add(ScamPattern(text=text, scam_type=stype, embedding=vec))
         await db.commit()
+        await ensure_pattern_library(db, embedder)
     print("Seed complete.")
 
 

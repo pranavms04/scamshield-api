@@ -1,19 +1,53 @@
 # Deploying ScamShield
 
-One Docker image serves the website and the API. Pick **one** of the two ways below.
+One Docker image serves the website and the API, so there's a single thing to host plus a PostgreSQL database.
 
-| | Your own server (VPS) | Render (managed) |
-|---|---|---|
-| Good for | Full control, lowest cost | No server to look after |
-| Cost (approx.) | ₹400–800/month (1 vCPU, 1–2 GB RAM) | Starter web + basic database, paid monthly |
-| HTTPS | Automatic (Caddy + Let's Encrypt) | Automatic |
-| Backups | Daily, built in (see below) | Render's database backups (check your plan) |
+| | **Test: Render free** | Production: your own server | Production: Render paid |
+|---|---|---|---|
+| Good for | Trying it online, sharing with testers | Full control, lowest monthly cost | No server to look after |
+| Cost | ₹0 | ₹400–800/month (1 vCPU, 1–2 GB RAM) | Render web + database plans, monthly |
+| Needs a domain? | No (you get `https://<name>.onrender.com`) | Yes | Optional |
+| Limits | Sleeps after 15 min idle (~1 min to wake); **database deleted after 30 days** | None | None |
+| Backups | None | Daily, built in | Render's database backups (check your plan) |
 
-## What you need first
+## Test hosting on Render (free, about 15 minutes)
+
+You'll need a GitHub account with this repository pushed (it is), and a free [Render](https://render.com) account.
+Signing up and connecting GitHub happen in your browser; nothing here needs a credit card.
+
+1. In Render, click **New → Blueprint**, connect GitHub, and pick the `scamshield-api` repository.
+   Render reads `render.yaml` and shows two things to create: the **scamshield** web service and the **scamshield-db** database, both free.
+2. Render asks for the values marked `sync: false`. All of them can be left empty for a first test; these help:
+   - `ADMIN_EMAIL` / `ADMIN_PASSWORD` (12+ characters): creates the first admin account on startup, so you can
+     confirm reports through the API. There's no shell on the free plan, so this replaces the seed command.
+   - `CONTACT_EMAIL`: shown on the Privacy page, and on Forgot password while email isn't set up.
+   - `URLHAUS_AUTH_KEY`: optional free key from [auth.abuse.ch](https://auth.abuse.ch/) for the second scam-link feed.
+3. Click **Apply**. The first build takes 5–10 minutes (it builds the website and trains the model). When the
+   service shows **Live**, open `https://scamshield-XXXX.onrender.com` (the address is at the top of the service page).
+4. Check it: `/health` returns `{"status":"ok"}`; create an account; sign in; check a message. Within a few minutes the
+   app also loads live phishing links from OpenPhish by itself (`FEEDS_REFRESH_HOURS=6`).
+5. **Password-reset email (optional for testing).** Render's free plan blocks the usual email ports (25, 465, 587), so use
+   port **2525**. With [Brevo](https://www.brevo.com) (free, 300 emails/day): create an account, add and verify your
+   sender email, open **SMTP & API → SMTP**, then in Render's **Environment** tab set `SMTP_HOST=smtp-relay.brevo.com`,
+   `SMTP_USERNAME` (your Brevo SMTP login), `SMTP_PASSWORD` (the SMTP key) and `MAIL_FROM` (the verified sender),
+   and save. Render redeploys. Until then, Forgot password tells people to write to `CONTACT_EMAIL`.
+
+**Good to know on the free plan**
+- The first visit after 15 quiet minutes takes about a minute while the site wakes up. That's normal.
+- **The free database is deleted 30 days after it was created** (Render gives a 14-day grace period to upgrade).
+  For anything longer, upgrade the database plan in Render, or move to production below.
+- Every push to `main` redeploys automatically.
+- Sign-in survives restarts and sleeping: people stay signed in until they press Sign out (see "Sessions" below).
+
+**Turning the test into production on Render:** in `render.yaml`, change the web service's `plan: free` to a paid plan
+(e.g. `starter`) and the database's to e.g. `basic-256mb`, set up email and your domain (**Settings → Custom Domains**),
+and push. With a paid web service you get a Shell for the commands in this guide.
+
+## Production: what you need first
 
 1. **A domain name** (e.g. `scamshield.in`), and access to its DNS settings.
 2. **An email provider with SMTP**, for password reset emails. Any of these work:
-   - [Brevo](https://www.brevo.com): free tier of 300 emails a day. Host `smtp-relay.brevo.com`, port `587`.
+   - [Brevo](https://www.brevo.com): free tier of 300 emails a day. Host `smtp-relay.brevo.com`, port `587` (or `2525` on Render free).
    - [Resend](https://resend.com): host `smtp.resend.com`, port `465`, `SMTP_SECURITY=ssl`, username `resend`.
    - Zoho Mail, Amazon SES, or Gmail with an app password (fine for testing only).
 
@@ -22,7 +56,7 @@ One Docker image serves the website and the API. Pick **one** of the two ways be
 4. **Read the Privacy and Terms pages** (`frontend/src/pages/PrivacyPage.tsx`, `TermsPage.tsx`). They describe what the code does,
    but they are not legal advice: have them reviewed before launch.
 
-## Option A: your own server
+## Production: your own server
 
 On a fresh Ubuntu server with Docker installed:
 
@@ -40,7 +74,8 @@ docker compose -f docker-compose.prod.yml --env-file .env.production up -d --bui
 
 The app runs the database migrations on start. Caddy gets the HTTPS certificate within a minute.
 
-Create the first admin account (once):
+The first admin account is created on startup from `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env.production` (only if
+it doesn't exist yet; an existing password is never changed). Or create it by hand once:
 
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env.production exec \
@@ -49,11 +84,17 @@ docker compose -f docker-compose.prod.yml --env-file .env.production exec \
 
 Open the firewall for ports 80 and 443 only. The database is never exposed.
 
-## Option B: Render
+## Sessions: staying signed in
 
-In Render choose **New → Blueprint** and pick this repository. `render.yaml` creates the database and the web service.
-Then, in the service's **Environment** tab, fill in `PUBLIC_URL`, `CONTACT_EMAIL`, and the `SMTP_*` / `MAIL_FROM` values.
-Add your domain under **Settings → Custom Domains**, and create the first admin from the **Shell** tab with the seed command above.
+People stay signed in until they press **Sign out**, even after closing the browser. How it works:
+- Signing in returns a short-lived access token (`ACCESS_TOKEN_MINUTES`, default 60) and sets an **HttpOnly refresh
+  cookie** (`ss_refresh`) that page scripts can't read. The website swaps it for a new access token on page load,
+  a minute before the old one expires, when the tab comes back into view, and after any 401.
+- Each refresh cookie works once and is replaced (rotation). If an old one is used again later, it was copied, so
+  that sign-in is cancelled on every device. A device unused for `REFRESH_TOKEN_DAYS` (default 30) signs out.
+- "Keep me signed in on this device" is ticked by default; unticked, the cookie ends when the browser closes.
+- Sign out, "Sign out of all other devices", password change, password reset and account deletion revoke the cookies.
+- The cookie is `Secure` in production (HTTPS only), `SameSite=Strict`, and only sent to `/v1/auth/*`.
 
 ## Check it works (about 10 minutes)
 

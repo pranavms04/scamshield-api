@@ -36,6 +36,7 @@ Citizen/Moderator ─JWT──▶   │                       ├─▶ Reputati
 | POST | `/v1/auth/register` (name, email, mobile, password, state, city, terms), `/v1/auth/login` (email or mobile) | anyone |
 | GET/PATCH | `/v1/auth/me` · POST `/v1/auth/change-password` (returns a fresh token; other devices signed out) | logged-in user |
 | POST | `/v1/auth/forgot-password` (same reply whether or not the account exists) · `/v1/auth/reset-password` | anyone |
+| POST | `/v1/auth/refresh` (swap the HttpOnly refresh cookie for a new access token) · `/v1/auth/logout` | browser with a session cookie |
 | POST | `/v1/auth/logout-all` · GET `/v1/auth/me/export` · POST `/v1/auth/delete-account` | logged-in user |
 | GET | `/v1/site` (contact email, whether reset emails can be sent) | anyone |
 | POST/GET/DELETE | `/v1/api-keys` | logged-in user |
@@ -72,8 +73,9 @@ Demo logins: `moderator@scamshield.dev` / `admin@scamshield.dev`, password `Chan
 
 ## Deploy
 
-See **[DEPLOY.md](DEPLOY.md)**: what you need (domain, SMTP email, contact address), a single-server setup with HTTPS and
-daily backups, Render as a managed alternative, and a 10-minute launch checklist.
+See **[DEPLOY.md](DEPLOY.md)**: a free test deployment on Render in about 15 minutes (`render.yaml`), then production
+on your own server (HTTPS, daily backups) or paid Render, with a launch checklist. Users stay signed in until they sign
+out (rotating HttpOnly refresh cookie; see "Sessions" there).
 
 ## Web app
 

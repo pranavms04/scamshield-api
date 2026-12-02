@@ -72,7 +72,9 @@ class SmtpMailer:
 
 
 def build_mailer(s: Settings) -> Mailer:
-    return SmtpMailer(s) if s.mail_provider == "smtp" else ConsoleMailer()
+    if s.mail_provider == "smtp" and not s.smtp_host:
+        log.warning("MAIL_PROVIDER=smtp but SMTP_HOST is empty: emails will only be logged until it's set")
+    return SmtpMailer(s) if s.smtp_ready else ConsoleMailer()
 
 
 # --- Messages ---------------------------------------------------------------------------------
