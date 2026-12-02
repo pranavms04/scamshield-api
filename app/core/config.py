@@ -34,6 +34,23 @@ class Settings(BaseSettings):
     docs_enabled: bool = True  # Swagger UI at /docs
     check_cache_seconds: int = 300
 
+    # Public address of the website; used in links inside emails (password reset)
+    public_url: str = "http://localhost:5173"
+    # Who users contact about their data (shown on the Privacy page; required by India's DPDP Act)
+    contact_email: str = ""
+    grievance_officer: str = ""
+
+    # Email. "console" writes emails to the log (development). "smtp" works with any provider that offers SMTP:
+    # Brevo, Resend, Zoho, Amazon SES, Gmail (app password)...
+    mail_provider: Literal["console", "smtp"] = "console"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    mail_from: str = "ScamShield <no-reply@localhost>"
+    reset_token_minutes: int = 30
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @field_validator("database_url")
@@ -49,7 +66,14 @@ class Settings(BaseSettings):
     def no_default_secret_in_prod(self):
         if self.environment == "prod" and (self.jwt_secret.startswith(("dev-only", "change-me")) or len(self.jwt_secret) < 32):
             raise ValueError("Set JWT_SECRET to a random string of at least 32 characters in production")
+        if self.mail_provider == "smtp" and not self.smtp_host:
+            raise ValueError("MAIL_PROVIDER=smtp needs SMTP_HOST (and usually SMTP_USERNAME / SMTP_PASSWORD)")
         return self
+
+    @property
+    def email_enabled(self) -> bool:
+        """Can we actually deliver email? (console only logs it, which is fine in development)"""
+        return self.mail_provider == "smtp" or self.environment != "prod"
 
 
 @lru_cache

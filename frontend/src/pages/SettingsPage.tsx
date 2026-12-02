@@ -1,16 +1,19 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { LogOut, MessageSquareHeart } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { Download, LogOut, MessageSquareHeart, MonitorSmartphone, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { HelplineNote } from '../components/brand'
 import { useFeedback } from '../components/feedback'
+import { SiteLinks } from '../components/InfoLayout'
 import { PasswordChecklist } from '../components/PasswordChecklist'
 import { useToast } from '../components/toast'
 import { Alert, Button, Card, InputField, PageHeader, PasswordField, SelectField } from '../components/ui'
 import { ApiError, api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { INDIAN_STATES, formatDate, prettyPhone } from '../lib/format'
-import type { User } from '../lib/types'
+import type { Token, User } from '../lib/types'
 import { normalizePhone, passwordOk, passwordRules, validateCity, validateName, validatePhone } from '../lib/validation'
+import { clearSession } from '../lib/session'
 import { usePageTitle } from '../lib/usePageTitle'
 
 export default function SettingsPage() {
@@ -24,6 +27,7 @@ export default function SettingsPage() {
       <div className="flex flex-col gap-6">
         <ProfileForm user={user} />
         <PasswordForm user={user} />
+        <DataSection />
         <Card className="p-5 sm:p-6">
           <h2 className="font-semibold text-ink">Account</h2>
           <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
@@ -101,7 +105,7 @@ function ProfileForm({ user }: { user: User }) {
   }
 
   return (
-    <Section title="Your details" description="We use your state to send reports to the right cyber police team.">
+    <Section title="Your details" description="Your state helps us see where scams are spreading. Only our team sees these details.">
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
         <InputField label="Full name" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} error={errors.full_name}
           autoComplete="name" maxLength={100} />
@@ -123,14 +127,19 @@ function ProfileForm({ user }: { user: User }) {
 
 function PasswordForm({ user }: { user: User }) {
   const toast = useToast()
+  const { replaceToken } = useAuth()
   const empty = { current_password: '', new_password: '', confirm_new_password: '' }
   const [f, setF] = useState(empty)
   const [errors, setErrors] = useState<Partial<Record<keyof typeof empty, string>>>({})
   const ctx = { email: user.email, name: user.full_name ?? undefined, phone: user.phone ?? undefined }
 
   const change = useMutation({
-    mutationFn: () => api.post('/v1/auth/change-password', f),
-    onSuccess: () => { setF(empty); setErrors({}); toast('Your password is changed') },
+    mutationFn: () => api.post<Token>('/v1/auth/change-password', f),
+    onSuccess: (t) => {
+      replaceToken(t) // this device stays signed in; every other device is signed out
+      setF(empty); setErrors({})
+      toast('Password changed. You’ve been signed out on other devices.')
+    },
     onError: (err) => {
       if (err instanceof ApiError && err.status === 422) {
         setErrors({
@@ -156,7 +165,7 @@ function PasswordForm({ user }: { user: User }) {
   }
 
   return (
-    <Section title="Password" description="Use a password you don’t use on any other website.">
+    <Section title="Password" description="Use a password you don’t use on any other website. Changing it signs you out on your other devices.">
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
         <input type="text" autoComplete="username" value={user.email} readOnly hidden />
         <PasswordField label="Current password" value={f.current_password} onChange={(e) => setF({ ...f, current_password: e.target.value })}
@@ -172,5 +181,119 @@ function PasswordForm({ user }: { user: User }) {
         <div><Button type="submit" loading={change.isPending} className="w-full sm:w-auto">Change password</Button></div>
       </form>
     </Section>
+  )
+}
+
+function DataSection() {
+  const toast = useToast()
+  const { replaceToken } = useAuth()
+  const [deleting, setDeleting] = useState(false)
+
+  const download = useMutation({
+    mutationFn: () => api.get<unknown>('/v1/auth/me/export'),
+    onSuccess: (data) => {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+      const a = Object.assign(document.createElement('a'), { href: url, download: 'scamshield-my-data.json' })
+      a.click()
+      URL.revokeObjectURL(url)
+      toast('Your data is downloading')
+    },
+  })
+  const logoutAll = useMutation({
+    mutationFn: () => api.post<Token>('/v1/auth/logout-all'),
+    onSuccess: (t) => { replaceToken(t); toast('Signed out on all other devices') },
+  })
+  const error = [download.error, logoutAll.error].find((e) => e instanceof ApiError) as ApiError | undefined
+
+  return (
+    <Section title="Your data and privacy" description="See what we hold about you, or leave ScamShield. Read the privacy policy for details.">
+      <div className="flex flex-col gap-4">
+        {error && <Alert tone="danger">{error.message}</Alert>}
+        <Row title="Download my data" body="Your details, reports, feedback and check history, as a file.">
+          <Button variant="secondary" icon={<Download className="size-4" />} loading={download.isPending} onClick={() => download.mutate()}>Download</Button>
+        </Row>
+        <Row title="Sign out of all other devices" body="Use this if you lost your phone or signed in on a shared computer.">
+          <Button variant="secondary" icon={<MonitorSmartphone className="size-4" />} loading={logoutAll.isPending} onClick={() => logoutAll.mutate()}>Sign out others</Button>
+        </Row>
+        <Row title="Delete my account" body="Removes your account and details for good. Reports already confirmed as scams stay, without your name, to keep warning others.">
+          <Button variant="danger" icon={<Trash2 className="size-4" />} onClick={() => setDeleting(true)}>Delete account</Button>
+        </Row>
+        <SiteLinks />
+      </div>
+      {deleting && <DeleteAccountDialog onClose={() => setDeleting(false)} />}
+    </Section>
+  )
+}
+
+function Row({ title, body, children }: { title: string; body: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 border-b border-line pb-4 last-of-type:border-0 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <p className="font-medium text-ink">{title}</p>
+        <p className="mt-0.5 text-sm text-ink-2">{body}</p>
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  )
+}
+
+function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const qc = useQueryClient()
+  const toast = useToast()
+  const navigate = useNavigate()
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [errors, setErrors] = useState<{ password?: string; confirm?: string }>({})
+
+  // No close() in a cleanup: React runs effects twice in development, and closing fires onClose, which would
+  // unmount the dialog the moment it opened. Removing the element on unmount closes it anyway.
+  useEffect(() => {
+    if (ref.current && !ref.current.open) ref.current.showModal()
+  }, [])
+
+  const remove = useMutation({
+    mutationFn: () => api.post('/v1/auth/delete-account', { password, confirm }),
+    onSuccess: () => {
+      clearSession()
+      qc.clear()
+      navigate('/', { replace: true })
+      toast('Your account has been deleted')
+    },
+    onError: (err) => {
+      if (err instanceof ApiError && err.status === 422) setErrors({ password: err.fieldMessage('password'), confirm: err.fieldMessage('confirm') })
+    },
+  })
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    const next = {
+      password: password ? undefined : 'Enter your password.',
+      confirm: confirm.trim().toUpperCase() === 'DELETE' ? undefined : 'Type DELETE to confirm.',
+    }
+    setErrors(next)
+    if (!next.password && !next.confirm) remove.mutate()
+  }
+
+  return (
+    <dialog ref={ref} onClose={onClose} aria-labelledby="delete-title"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-line bg-surface p-0 text-ink shadow-pop backdrop:bg-ink/40">
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4 p-5 sm:p-6">
+        <h2 id="delete-title" className="text-lg font-semibold">Delete your account?</h2>
+        <Alert tone="danger" title="This can’t be undone">
+          Your details, feedback and reports that aren’t confirmed yet will be deleted. Confirmed scam reports stay without your name.
+          You can <strong className="font-medium text-ink">download your data</strong> first if you want a copy.
+        </Alert>
+        <PasswordField label="Your password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password}
+          autoComplete="current-password" maxLength={64} autoFocus />
+        <InputField label="Type DELETE to confirm" value={confirm}
+          onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} autoCapitalize="characters" autoComplete="off" maxLength={10} />
+        {remove.error instanceof ApiError && remove.error.status !== 422 && <Alert tone="danger">{remove.error.message}</Alert>}
+        <div className="mt-1 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="secondary" onClick={() => ref.current?.close()}>Keep my account</Button>
+          <Button type="submit" variant="danger" loading={remove.isPending}>Delete for good</Button>
+        </div>
+      </form>
+    </dialog>
   )
 }

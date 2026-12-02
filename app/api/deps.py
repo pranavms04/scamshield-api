@@ -32,6 +32,8 @@ async def _user_from_token(token: str, db: AsyncSession) -> User:
     user = await db.get(User, user_id)
     if user is None or not user.is_active:
         raise UNAUTHORIZED
+    if payload.get("ver", 0) != user.token_version:  # signed out everywhere / password changed since this token
+        raise UNAUTHORIZED
     return user
 
 

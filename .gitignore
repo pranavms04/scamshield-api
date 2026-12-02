@@ -8,3 +8,4 @@ ml/model.joblib
 .env.production
 frontend/node_modules/
 frontend/dist/
+deploy/backups/

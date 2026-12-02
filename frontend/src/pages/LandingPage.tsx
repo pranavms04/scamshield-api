@@ -2,6 +2,7 @@ import { ArrowRight, ClipboardPaste, Flag, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { HelplineNote, Logo, TrustStrip } from '../components/brand'
 import { useFeedback } from '../components/feedback'
+import { SiteLinks } from '../components/InfoLayout'
 import { ButtonLink } from '../components/ui'
 import { VerdictPanel } from '../components/Verdict'
 import { useAuth } from '../lib/auth'
@@ -65,6 +66,7 @@ export default function LandingPage() {
           <a href="#how" className="hidden h-10 items-center rounded-md px-3 text-sm text-ink-2 hover:text-ink md:flex">How it works</a>
           <a href="#faq" className="hidden h-10 items-center rounded-md px-3 text-sm text-ink-2 hover:text-ink md:flex">FAQ</a>
           <Link to="/accuracy" className="hidden h-10 items-center rounded-md px-3 text-sm text-ink-2 hover:text-ink md:flex">Accuracy</Link>
+          <Link to="/help" className="hidden h-10 items-center rounded-md px-3 text-sm text-ink-2 hover:text-ink lg:flex">Help</Link>
           {user ? (
             <ButtonLink to="/app" size="sm">Open app</ButtonLink>
           ) : (
@@ -198,9 +200,7 @@ export default function LandingPage() {
             <button onClick={feedback.open} className="mt-4 inline-flex min-h-10 items-center text-sm font-medium text-brand underline underline-offset-2 hover:text-brand-hover cursor-pointer">
               Send us feedback
             </button>
-            <Link to="/accuracy" className="mt-4 ml-5 inline-flex min-h-10 items-center text-sm font-medium text-brand underline underline-offset-2 hover:text-brand-hover">
-              How accurate is it?
-            </Link>
+            <SiteLinks className="mt-3" />
           </div>
           <HelplineNote />
         </div>

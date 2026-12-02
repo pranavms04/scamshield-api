@@ -65,7 +65,7 @@ class UserCreate(StrictModel):
     password: Annotated[Password, Field(examples=["Str0ng!Pass"],
                                         description="8-64 chars with upper, lower, digit and special character")]
     confirm_password: str = Field(max_length=PASSWORD_MAX)
-    state: IndianState = Field(description="State / UT you live in, used to route reports to the right cyber cell")
+    state: IndianState = Field(description="State / UT you live in; shows where scams are spreading (never shown publicly)")
     city: Annotated[str | None, Field(default=None, min_length=2, max_length=60, examples=["Kochi"]),
                     AfterValidator(city_name)]
     accept_terms: bool = Field(description="Must be true: you agree to the terms and to report only genuine scams")

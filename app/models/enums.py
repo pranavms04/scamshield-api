@@ -38,7 +38,7 @@ class Verdict(enum.StrEnum):
 
 
 class IndianState(enum.StrEnum):
-    """28 states + 8 union territories. Used on sign-up so reports can be routed to the right state cyber cell."""
+    """28 states + 8 union territories. Collected on sign-up to see where scams are spreading."""
     andaman_and_nicobar = "Andaman and Nicobar Islands"
     andhra_pradesh = "Andhra Pradesh"
     arunachal_pradesh = "Arunachal Pradesh"

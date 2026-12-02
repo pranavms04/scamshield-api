@@ -18,10 +18,12 @@ def verify_password(raw: str, hashed: str) -> bool:
     return password_hash.verify(raw, hashed)
 
 
-def create_access_token(user_id: int, role: str) -> str:
+def create_access_token(user_id: int, role: str, version: int = 0) -> str:
+    """`ver` is the user's token_version: bumping it (password change, "sign out everywhere") voids older tokens."""
     s = get_settings()
     now = datetime.now(UTC)
-    payload = {"sub": str(user_id), "role": role, "iat": now, "exp": now + timedelta(minutes=s.access_token_minutes)}
+    payload = {"sub": str(user_id), "role": role, "ver": version, "iat": now,
+               "exp": now + timedelta(minutes=s.access_token_minutes)}
     return jwt.encode(payload, s.jwt_secret, algorithm=s.jwt_algorithm)
 
 
@@ -40,3 +42,10 @@ def generate_api_key() -> tuple[str, str, str]:
 
 def hash_api_key(raw: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
+
+
+# --- Password reset links -------------------------------------------------
+# Same idea as API keys: 256-bit random, sent once by email, only the SHA-256 is stored.
+def generate_reset_token() -> tuple[str, str]:
+    raw = secrets.token_urlsafe(32)
+    return raw, hash_api_key(raw)

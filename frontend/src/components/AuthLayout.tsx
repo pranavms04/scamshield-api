@@ -2,6 +2,7 @@ import { ShieldAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Logo, TrustStrip } from './brand'
+import { SiteLinks } from './InfoLayout'
 
 const STEPS = [
   { n: '1', title: 'Check', body: 'Paste a message, number, UPI ID or link. We tell you if it’s a scam.' },
@@ -20,6 +21,7 @@ export function AuthLayout({ title, subtitle, children, footer }: { title: strin
           <div className="mt-7">{children}</div>
           <div className="mt-8 border-t border-line pt-6 text-[15px] text-ink-2">{footer}</div>
           <TrustStrip className="mt-6 text-[13px] lg:hidden" />
+          <SiteLinks className="mt-4" />
         </main>
       </div>
       <aside className="relative hidden overflow-hidden bg-brand px-12 py-14 text-white lg:flex lg:flex-col lg:justify-between">

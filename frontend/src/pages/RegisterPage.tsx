@@ -165,7 +165,10 @@ export default function RegisterPage() {
               aria-describedby={errors.accept_terms ? 'terms-err' : undefined}
             />
             <span>
-              I agree to the terms. I will only report real scams. Fake reports can get my account blocked.
+              I am 18 or older and agree to the{' '}
+              <Link to="/terms" target="_blank" className="font-medium text-brand underline underline-offset-2">Terms</Link> and{' '}
+              <Link to="/privacy" target="_blank" className="font-medium text-brand underline underline-offset-2">Privacy policy</Link>.
+              I will only report real scams.
             </span>
           </label>
           {errors.accept_terms && <p id="terms-err" role="alert" className="mt-1.5 pl-[30px] text-sm text-danger">{errors.accept_terms}</p>}

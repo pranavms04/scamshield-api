@@ -34,7 +34,10 @@ Citizen/Moderator ─JWT──▶   │                       ├─▶ Reputati
 | Method | Path | Who |
 |---|---|---|
 | POST | `/v1/auth/register` (name, email, mobile, password, state, city, terms), `/v1/auth/login` (email or mobile) | anyone |
-| GET/PATCH | `/v1/auth/me` · POST `/v1/auth/change-password` | logged-in user |
+| GET/PATCH | `/v1/auth/me` · POST `/v1/auth/change-password` (returns a fresh token; other devices signed out) | logged-in user |
+| POST | `/v1/auth/forgot-password` (same reply whether or not the account exists) · `/v1/auth/reset-password` | anyone |
+| POST | `/v1/auth/logout-all` · GET `/v1/auth/me/export` · POST `/v1/auth/delete-account` | logged-in user |
+| GET | `/v1/site` (contact email, whether reset emails can be sent) | anyone |
 | POST/GET/DELETE | `/v1/api-keys` | logged-in user |
 | POST | `/v1/check` | API key or user |
 | GET | `/v1/entities/lookup` | API key or user |
@@ -66,6 +69,11 @@ docker compose exec api python -m scripts.seed
 ```
 
 Demo logins: `moderator@scamshield.dev` / `admin@scamshield.dev`, password `ChangeMe123!`.
+
+## Deploy
+
+See **[DEPLOY.md](DEPLOY.md)**: what you need (domain, SMTP email, contact address), a single-server setup with HTTPS and
+daily backups, Render as a managed alternative, and a 10-minute launch checklist.
 
 ## Web app
 

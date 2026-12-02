@@ -1,8 +1,9 @@
+import re
 from datetime import UTC, datetime
 from typing import Annotated
 
 from email_validator import EmailNotValidError, validate_email
-from fastapi import APIRouter, Depends, Form, HTTPException, Path, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Path, Request, status
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -25,6 +26,7 @@ from app.schemas.auth import (
     UserUpdate,
 )
 from app.schemas.common import MAX_DB_ID
+from app.services.mailer import password_changed_email
 from app.services.normalize import normalize_phone
 
 router = APIRouter(prefix="/v1", tags=["auth"])
@@ -69,6 +71,11 @@ async def register(payload: UserCreate, db: AsyncSession = Depends(get_db)):
     return user
 
 
+def issue_token(user: User) -> Token:
+    return Token(access_token=create_access_token(user.id, user.role, user.token_version),
+                 expires_in=get_settings().access_token_minutes * 60)
+
+
 def _login_identifier(raw: str) -> tuple[str, str]:
     """Return (column, normalised value). Users may log in with their email or their mobile number."""
     if "@" in raw:
@@ -108,8 +115,7 @@ async def login(
     if not user.is_active:  # only revealed to someone who knows the password
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This account has been disabled")
     request.app.state.login_guard.reset(*guard_keys)
-    return Token(access_token=create_access_token(user.id, user.role),
-                 expires_in=get_settings().access_token_minutes * 60)
+    return issue_token(user)
 
 
 @router.get("/auth/me", response_model=UserRead)
@@ -132,15 +138,33 @@ async def update_me(payload: UserUpdate, user: User = Depends(get_current_user),
     return user
 
 
-@router.post("/auth/change-password", status_code=status.HTTP_204_NO_CONTENT)
-async def change_password(payload: PasswordChange, user: User = Depends(get_current_user),
-                          db: AsyncSession = Depends(get_db)):
+@router.post("/auth/change-password", response_model=Token)
+async def change_password(payload: PasswordChange, request: Request, background: BackgroundTasks,
+                          user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Change your password. Signs you out on every other device; returns a fresh token for this one."""
     if not verify_password(payload.current_password, user.password_hash):
         raise _validation_error("current_password", "Current password is incorrect")
-    if user.email.split("@")[0] in payload.new_password.lower() and len(user.email.split("@")[0]) >= 4:
-        raise _validation_error("new_password", "Password must not contain your email address")
+    if problem := personal_info_in_password(payload.new_password, user):
+        raise _validation_error("new_password", problem)
     user.password_hash = hash_password(payload.new_password)
+    user.token_version += 1
     await db.commit()
+    s = get_settings()
+    background.add_task(request.app.state.mailer.send, password_changed_email(user.email, user.full_name, s.contact_email))
+    return issue_token(user)
+
+
+def personal_info_in_password(password: str, user: User) -> str | None:
+    """The same 'no personal details in your password' rules as sign-up."""
+    pw = password.lower()
+    local = user.email.split("@")[0]
+    if len(local) >= 4 and local in pw:
+        return "Password must not contain your email address"
+    if user.full_name and any(len(p) >= 4 and p.lower() in pw for p in user.full_name.split()):
+        return "Password must not contain your name"
+    if user.phone and user.phone[-10:] in re.sub(r"\D", "", password):
+        return "Password must not contain your phone number"
+    return None
 
 
 @router.post("/api-keys", response_model=ApiKeyCreated, status_code=status.HTTP_201_CREATED, tags=["api keys"])

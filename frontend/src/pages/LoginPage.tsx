@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AuthLayout } from '../components/AuthLayout'
 import { Alert, Button, InputField, PasswordField } from '../components/ui'
@@ -16,11 +16,12 @@ export default function LoginPage() {
   const location = useLocation()
   const from = (location.state as { from?: string; registered?: string } | null)?.from ?? '/app'
   const justRegistered = (location.state as { registered?: string } | null)?.registered
+  const passwordReset = (location.state as { passwordReset?: boolean } | null)?.passwordReset
 
   const [username, setUsername] = useState(justRegistered ?? '')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<{ username?: string; password?: string }>({})
-  const [formError, setFormError] = useState<{ title: string; body: string; tone: 'danger' | 'warning' } | null>(null)
+  const [formError, setFormError] = useState<{ title: string; body: ReactNode; tone: 'danger' | 'warning' } | null>(null)
   const [busy, setBusy] = useState(false)
 
   function validate() {
@@ -48,9 +49,9 @@ export default function LoginPage() {
         setErrors({ username: err.fieldMessage('username'), password: err.fieldMessage('password') })
       } else if (err.status === 429) {
         const mins = err.retryAfter ? Math.ceil(err.retryAfter / 60) : 15
-        setFormError({ tone: 'warning', title: 'Too many tries', body: `To keep your account safe, please wait about ${mins} minute${mins > 1 ? 's' : ''} and try again.` })
+        setFormError({ tone: 'warning', title: 'Too many tries', body: <>To keep your account safe, please wait about {mins} minute{mins > 1 ? 's' : ''} and try again. Forgot your password? <Link to="/forgot-password" className="font-medium text-brand underline underline-offset-2">Reset it now</Link>.</> })
       } else if (err.status === 401) {
-        setFormError({ tone: 'danger', title: 'Wrong details', body: 'The email, mobile number or password is not correct. Please try again.' })
+        setFormError({ tone: 'danger', title: 'Wrong details', body: <>The email, mobile number or password is not correct. Please try again, or <Link to="/forgot-password" className="font-medium text-brand underline underline-offset-2">reset your password</Link>.</> })
         setPassword('')
       } else if (err.status === 403) {
         setFormError({ tone: 'danger', title: 'Account blocked', body: 'This account has been blocked. Contact us if you think this is a mistake.' })
@@ -70,6 +71,7 @@ export default function LoginPage() {
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
         {justRegistered && !formError && <Alert tone="success" title="Your account is ready">Sign in to start checking messages.</Alert>}
+        {passwordReset && !formError && <Alert tone="success" title="Your password is changed">Sign in with your new password.</Alert>}
         {formError && <Alert tone={formError.tone} title={formError.title}>{formError.body}</Alert>}
         <InputField
           label="Email or mobile number"
@@ -92,6 +94,7 @@ export default function LoginPage() {
           maxLength={64}
           autoFocus={!!justRegistered}
         />
+        <Link to="/forgot-password" className="-mt-2 self-end text-sm font-medium text-brand underline-offset-2 hover:underline">Forgot password?</Link>
         <Button type="submit" loading={busy} className="mt-1 w-full">{busy ? 'Signing in…' : 'Sign in'}</Button>
       </form>
     </AuthLayout>

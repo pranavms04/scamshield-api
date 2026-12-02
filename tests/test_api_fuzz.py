@@ -49,6 +49,8 @@ def api():
     with TestClient(app) as c:
         app.state.limiter.per_minute = 10**6           # fuzzing sends thousands of requests
         app.state.feedback_limiter.per_minute = 10**6
+        app.state.reset_ip_limiter.per_minute = 10**6
+        app.state.reset_email_guard.max_failures = 10**6
         app.state.login_guard.max_failures = 10**6
         app.state.login_ip_guard.max_failures = 10**6
 
@@ -174,6 +176,23 @@ def test_fuzz_auth_headers(api, token):
     token = "".join(ch for ch in token if 32 <= ord(ch) < 127)  # headers are printable ASCII on the wire
     ok(api.get("/v1/auth/me", headers={"Authorization": f"Bearer {token}"}))
     ok(api.post("/v1/check", json={"message": "hi"}, headers={"X-API-Key": token}))
+
+
+@FUZZ
+@given(bodies(["email"]), bodies(["token", "new_password", "confirm_new_password"]))
+def test_fuzz_password_reset(api, forgot, reset):
+    ok(api.post("/v1/auth/forgot-password", json=forgot))
+    ok(api.post("/v1/auth/reset-password", json=reset))
+
+
+@FUZZ
+@given(bodies(["password", "confirm"]))
+def test_fuzz_delete_account(api, body):
+    # the password is never right here, so the fuzz account survives
+    if isinstance(body, dict) and body.get("password") == DEFAULT_PASSWORD:
+        body["password"] = "wrong"
+    ok(api.post("/v1/auth/delete-account", json=body, headers=api.citizen))
+    ok(api.get("/v1/auth/me/export", headers=api.citizen))
 
 
 # --- Valid random input always works end to end -------------------------------------------

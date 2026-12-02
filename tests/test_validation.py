@@ -151,7 +151,9 @@ def test_update_profile_and_change_password(client):
     ok = client.post("/v1/auth/change-password", headers=h,
                      json={"current_password": old, "new_password": "N3w!Secure#8",
                            "confirm_new_password": "N3w!Secure#8"})
-    assert ok.status_code == 204
+    assert ok.status_code == 200
+    assert client.get("/v1/auth/me", headers=h).status_code == 401  # other sessions are signed out
+    assert client.get("/v1/auth/me", headers={"Authorization": f"Bearer {ok.json()['access_token']}"}).status_code == 200
     assert client.post("/v1/auth/login", data={"username": "user@example.com", "password": "N3w!Secure#8"}).status_code == 200
 
 

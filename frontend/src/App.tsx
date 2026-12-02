@@ -4,6 +4,11 @@ import { AppLayout } from './components/AppLayout'
 import { Spinner } from './components/ui'
 import { useAuth } from './lib/auth'
 import AccuracyPage from './pages/AccuracyPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import HelpPage from './pages/HelpPage'
+import PrivacyPage from './pages/PrivacyPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
+import TermsPage from './pages/TermsPage'
 import CheckPage from './pages/CheckPage'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
@@ -37,6 +42,11 @@ export default function App() {
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/accuracy" element={<AccuracyPage />} />
+      <Route path="/help" element={<HelpPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
+      <Route path="/forgot-password" element={<GuestOnly><ForgotPasswordPage /></GuestOnly>} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
       <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
       <Route path="/app" element={<RequireAuth><AppLayout /></RequireAuth>}>

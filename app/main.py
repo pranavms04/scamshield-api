@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 import app.models  # noqa: F401  (registers all tables on Base.metadata)
-from app.api import accuracy, analytics, auth, check, feedback, reports
+from app.api import account, accuracy, analytics, auth, check, feedback, reports
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.db.base import Base
@@ -22,6 +22,7 @@ from app.services.classifier import ScamClassifier
 from app.services.embeddings import build_embedder
 from app.services.llm import build_explainer
 from app.services.login_guard import LoginGuard
+from app.services.mailer import build_mailer
 from app.services.ratelimit import SlidingWindowLimiter
 from app.services.risk import RiskEngine
 
@@ -47,6 +48,13 @@ async def lifespan(app: FastAPI):
     app.state.feedback_limiter = SlidingWindowLimiter(5)  # 5 feedback messages per minute per user/IP
     app.state.login_guard = LoginGuard(max_failures=5, window_seconds=900)  # per account
     app.state.login_ip_guard = LoginGuard(max_failures=30, window_seconds=900)  # per IP (shared NATs are common)
+    app.state.mailer = build_mailer(s)
+    app.state.reset_ip_limiter = SlidingWindowLimiter(10)  # forgot/reset password requests per minute per IP
+    app.state.reset_email_guard = LoginGuard(max_failures=3, window_seconds=3600,
+                                             message="We've already sent a few reset emails to this address. "
+                                                     "Please check your inbox and spam folder, or try again in an hour.")
+    if s.environment == "prod" and not s.email_enabled:
+        log.warning("MAIL_PROVIDER is not set to smtp: password reset emails cannot be delivered")
     log.info("startup complete", extra={"extra_fields": {"env": s.environment, "llm": s.llm_provider}})
     yield
     await engine.dispose()
@@ -99,7 +107,7 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
     return JSONResponse(status_code=422, content={"detail": "Validation failed", "errors": errors})
 
 
-for r in (auth.router, reports.router, check.router, analytics.router, feedback.router, accuracy.router):
+for r in (auth.router, reports.router, check.router, analytics.router, feedback.router, accuracy.router, account.router):
     app.include_router(r)
 
 

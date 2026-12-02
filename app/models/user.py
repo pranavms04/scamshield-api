@@ -24,6 +24,8 @@ class User(TimestampMixin, Base):
     )
     city: Mapped[str | None] = mapped_column(String(60))
     terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Goes up on password change/reset and "sign out everywhere"; login tokens carry it, so older tokens stop working
+    token_version: Mapped[int] = mapped_column(default=0, server_default="0")
 
     api_keys: Mapped[list["ApiKey"]] = relationship(back_populates="owner", cascade="all, delete-orphan")  # noqa: F821
     reports: Mapped[list["Report"]] = relationship(back_populates="reporter", foreign_keys="Report.reporter_id")  # noqa: F821

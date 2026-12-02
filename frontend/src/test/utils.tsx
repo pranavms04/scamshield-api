@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
-import type { ReactElement } from 'react'
+import { StrictMode, type ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { vi } from 'vitest'
 import { FeedbackProvider } from '../components/feedback'
@@ -9,7 +9,9 @@ import { AuthProvider } from '../lib/auth'
 
 export function renderApp(ui: ReactElement, { route = '/' } = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  // StrictMode like the real app (main.tsx): it runs effects twice, which catches effects that undo themselves
   return render(
+    <StrictMode>
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[route]}>
         <AuthProvider>
@@ -18,7 +20,8 @@ export function renderApp(ui: ReactElement, { route = '/' } = {}) {
           </ToastProvider>
         </AuthProvider>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
+    </StrictMode>,
   )
 }
 
