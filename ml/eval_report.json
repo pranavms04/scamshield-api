@@ -1,5 +1,5 @@
 {
-  "training_data_sha256": "8d23c1e90ebd",
+  "training_data_sha256": "b5a43482660e",
   "test_set": {
     "messages": 96,
     "scams": 41,

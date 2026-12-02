@@ -201,7 +201,7 @@ def main() -> None:
     path = Path(__file__).parent / "data" / "seed_messages.csv"
     path.parent.mkdir(exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(["text", "label"])
         w.writerows([(t, 1) for t in SCAM] + [(t, 0) for t in LEGIT])
     print(f"wrote {len(SCAM) + len(LEGIT)} rows to {path}")

@@ -94,8 +94,8 @@ def evaluate(classifier: ScamClassifier | None = None, eval_path: Path = EVAL, t
     y = [s["label"] for s in scored]
     report = {
         # The model is rebuilt from this file when model.joblib is missing (as in CI and Docker), so the training
-        # data's fingerprint identifies the model these numbers belong to.
-        "training_data_sha256": hashlib.sha256(train_path.read_bytes()).hexdigest()[:12],
+        # data's fingerprint identifies the model these numbers belong to (line endings ignored: git may convert them).
+        "training_data_sha256": hashlib.sha256(train_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:12],
         "test_set": {"messages": len(scored), "scams": len(scams), "safe": len(safe),
                      "hard": sum(s["difficulty"] == "hard" for s in scored), "file": str(eval_path.relative_to(ROOT.parent))},
         "training_messages": len(read(train_path)),

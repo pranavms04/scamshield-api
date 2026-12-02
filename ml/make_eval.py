@@ -133,7 +133,7 @@ LEGIT = [
 def main() -> None:
     path = Path(__file__).parent / "data" / "eval_messages.csv"
     with path.open("w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(["text", "label", "scam_type", "difficulty"])
         w.writerows([(t, 1, s, d) for t, s, d in SCAM] + [(t, 0, "", d) for t, d in LEGIT])
     print(f"wrote {len(SCAM)} scam + {len(LEGIT)} safe messages to {path}")
