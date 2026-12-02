@@ -84,6 +84,38 @@ docker compose -f docker-compose.prod.yml --env-file .env.production exec \
 
 Open the firewall for ports 80 and 443 only. The database is never exposed.
 
+## Link checks
+
+Every link someone checks, typed in or found in a message, is examined for warning signs, so brand-new fake sites
+are caught before anyone reports them (`app/services/link_risk.py`, `app/services/link_intel.py`):
+
+- **Always on, offline:** bank/brand names on a site that isn't theirs, look-alike spellings (`paytrn.com`), disguised
+  letters, bare IP addresses, "@" tricks, cheap endings (`.top`, `.xyz`), free website builders, login/KYC wording.
+- **Online, free, no key:** how old the website is (public RDAP registry via rdap.org) and where a known short link
+  (`bit.ly`…) really leads. The server never opens the checked links themselves. Turn off with `LINK_CHECKS_NETWORK=false`.
+- **Optional: Google Safe Browsing**, with a key (steps below).
+
+Measured before release: 0 false alarms on 89 everyday Indian and global sites; every typical fake-bank pattern in
+`tests/test_link_risk.py` flagged. Most global phishing sits on free hosting with random names, which only the feeds
+and Google catch, so keep those on too.
+
+### Turning on Google Safe Browsing (about 10 minutes, free for non-commercial use)
+
+1. Go to [console.cloud.google.com](https://console.cloud.google.com) and sign in with a Google account.
+2. Create a project (top bar → project picker → **New project**, e.g. `scamshield`). No billing account is needed.
+3. Open **APIs & Services → Library**, search **Safe Browsing API**, and click **Enable**.
+4. Open **APIs & Services → Credentials → Create credentials → API key**. Copy the key.
+5. Click the new key → **API restrictions → Restrict key → Safe Browsing API** → **Save**, so the key can't be used
+   for anything else if it leaks.
+6. Add it to the app: on Render, the web service's **Environment** tab → `GOOGLE_SAFE_BROWSING_KEY` → **Save** (Render
+   redeploys); on your own server, put it in `.env.production` and run `docker compose … up -d`.
+7. Check it: look up a link Google flags (for example one from today's OpenPhish feed). The result shows "Google Safe
+   Browsing lists this site as dangerous" with "Advisory provided by Google".
+
+Terms to respect: free use is **non-commercial only** (no ads, no paid plans); if ScamShield earns money, switch to
+Google **Web Risk** (paid) or get a separate agreement. Warnings must credit Google and say protection isn't
+perfect; the site already does both. Your daily quota is shown in the Cloud console.
+
 ## Sessions: staying signed in
 
 People stay signed in until they press **Sign out**, even after closing the browser. How it works:

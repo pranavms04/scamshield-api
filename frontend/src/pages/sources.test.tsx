@@ -57,3 +57,52 @@ describe('outside scam databases', () => {
     expect(jsonBody(call![1]!)).toMatchObject({ entity_type: 'phone', entity_value: '+1 912 642 9003' })
   })
 })
+
+describe('warning signs in links', () => {
+  const ME = { id: 1, full_name: 'A', email: 'a@example.com', role: 'citizen', is_active: true, created_at: '2026-01-01' }
+  const lookup = (score: number, signs: { code: string; label: string }[], extra = {}) => ({
+    type: 'url', value: 'icici-netbanking-secure.xyz/verify', known: false, verified_reports: 0, pending_reports: 0,
+    reputation_score: 0, top_scam_type: null, listings: [],
+    link_check: { url: 'icici-netbanking-secure.xyz/verify', score, signs, expanded_to: null, domain_age_days: 3, safe_browsing: null, attribution: null, ...extra },
+  })
+
+  it('lookup warns about a fake bank link nobody has reported yet', async () => {
+    saveSession('t', 3600)
+    mockApi((url) => url.includes('/auth/me') ? { status: 200, body: ME } : { status: 200, body: lookup(0.86, [
+      { code: 'brand_impersonation', label: 'Uses the name ICICI but isn’t the official website' },
+      { code: 'new_domain', label: 'This website was created 3 days ago' },
+    ]) })
+    renderApp(<LookupPage />, { route: '/app/lookup?type=url&value=icici-netbanking-secure.xyz%2Fverify' })
+    expect(await screen.findByRole('heading', { name: 'Scam alert: this link looks fake' })).toBeInTheDocument()
+    expect(screen.getByText('Warning signs in this link')).toBeInTheDocument()
+    expect(screen.getByText('This website was created 3 days ago')).toBeInTheDocument()
+  })
+
+  it('weaker signs say "be careful", not "scam alert"', async () => {
+    saveSession('t', 3600)
+    mockApi((url) => url.includes('/auth/me') ? { status: 200, body: ME } : { status: 200, body: lookup(0.44, [
+      { code: 'brand_in_name', label: 'Has Amazon inside its name but isn’t the official website' },
+      { code: 'risky_tld', label: 'Ends in “.xyz”, which scam sites use a lot' },
+    ]) })
+    renderApp(<LookupPage />, { route: '/app/lookup?type=url&value=amazonsupport-in.xyz' })
+    expect(await screen.findByRole('heading', { name: 'Be careful: this link shows warning signs' })).toBeInTheDocument()
+    expect(screen.getByText(/Don’t log in, pay or share details on this site/)).toBeInTheDocument()
+  })
+
+  it('credits Google only when Safe Browsing was the source, and shows where a short link leads', async () => {
+    const { render } = await import('@testing-library/react')
+    const { MemoryRouter } = await import('react-router-dom')
+    const { VerdictPanel } = await import('../components/Verdict')
+    const result = {
+      risk_score: 0.9, verdict: 'high_risk' as const, detected_entities: { url: ['bit.ly/abc'] }, explanation: null, cached: false, latency_ms: 9,
+      signals: { classifier_probability: null, rule_flags: [], similar_scams: [], reputation: [],
+        link_checks: [{ url: 'bit.ly/abc', score: 0.9, expanded_to: 'bad.example/login', domain_age_days: null, safe_browsing: true,
+          attribution: 'Advisory provided by Google', signs: [{ code: 'shortener', label: 'A short link that hides where it really goes' },
+            { code: 'safe_browsing', label: 'Google Safe Browsing lists this site as dangerous' }] }] },
+    }
+    render(<MemoryRouter><VerdictPanel result={result} /></MemoryRouter>)
+    expect(screen.getByText('Google Safe Browsing lists this site as dangerous')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Advisory provided by Google' })).toHaveAttribute('href', 'https://developers.google.com/safe-browsing/v4/advisory')
+    expect(screen.getByText('bad.example/login')).toBeInTheDocument()
+  })
+})

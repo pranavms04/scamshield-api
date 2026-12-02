@@ -1,4 +1,5 @@
 """The /check pipeline: combine every signal into one explainable risk score."""
+import asyncio
 import hashlib
 import json
 import time
@@ -10,6 +11,7 @@ from app.models.enums import EntityType, Verdict
 from app.schemas.check import CheckRequest, CheckResponse, Signals
 from app.services.classifier import ScamClassifier
 from app.services.embeddings import Embedder
+from app.services.link_intel import LinkIntel
 from app.services.llm import Explainer
 from app.services.normalize import extract_entities, normalize
 from app.services.reputation import get_reputation
@@ -43,8 +45,9 @@ def verdict_for(score: float) -> Verdict:
 
 
 class RiskEngine:
-    def __init__(self, classifier: ScamClassifier, embedder: Embedder, explainer: Explainer):
+    def __init__(self, classifier: ScamClassifier, embedder: Embedder, explainer: Explainer, links: LinkIntel | None = None):
         self.classifier, self.embedder, self.explainer = classifier, embedder, explainer
+        self.links = links or LinkIntel(network=False)
 
     async def check(self, db: AsyncSession, req: CheckRequest) -> CheckResponse:
         started = time.perf_counter()
@@ -56,11 +59,19 @@ class RiskEngine:
             if raw and (v := normalize(etype, raw)) and v not in entities.get(etype, []):
                 entities.setdefault(etype, []).append(v)
 
-        # 2. Reputation of each entity (crowd-sourced, moderator-verified reports)
+        # 2. Warning signs in each link (offline signs + domain age, short-link target, Google if configured)
+        link_checks = list(await asyncio.gather(*(self.links.assess(u) for u in entities.get(EntityType.url, []))))
+        # A short link hiding a known scam site counts as that site
+        for lc in link_checks:
+            if lc.expanded_to and lc.expanded_to not in entities[EntityType.url]:
+                entities[EntityType.url].append(lc.expanded_to)
+        link_score = max((lc.score for lc in link_checks), default=0.0)
+
+        # 3. Reputation of each entity (crowd-sourced, moderator-verified reports, outside lists)
         reputation = [await get_reputation(db, t, v) for t, vals in entities.items() for v in vals]
         rep_score = max((r.reputation_score for r in reputation), default=0.0)
 
-        # 3. Content signals (only if there is message text)
+        # 4. Content signals (only if there is message text)
         flags, clf_p, similar, text_score = [], None, [], 0.0
         if text:
             flags = rule_flags(text)
@@ -68,8 +79,8 @@ class RiskEngine:
             similar = await find_similar(db, self.embedder.embed([text])[0])
             text_score = content_score(clf_p, flags, similar[0].similarity if similar else None)
 
-        # 4. A confirmed-scam number is high risk even if the message looks innocent
-        score = round(max(rep_score, text_score), 3)
+        # 5. A confirmed-scam number, or a clearly fake link, is high risk even if the message looks innocent
+        score = round(max(rep_score, text_score, link_score), 3)
         verdict = verdict_for(score)
 
         explanation = None
@@ -78,7 +89,8 @@ class RiskEngine:
 
         return CheckResponse(
             risk_score=score, verdict=verdict, detected_entities=entities,
-            signals=Signals(classifier_probability=clf_p, rule_flags=flags, reputation=reputation, similar_scams=similar),
+            signals=Signals(classifier_probability=clf_p, rule_flags=flags, reputation=reputation, similar_scams=similar,
+                            link_checks=link_checks),
             explanation=explanation, latency_ms=int((time.perf_counter() - started) * 1000),
         )
 

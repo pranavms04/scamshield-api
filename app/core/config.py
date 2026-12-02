@@ -31,6 +31,11 @@ class Settings(BaseSettings):
 
     rate_limit_per_minute: int = 60
 
+    # Link checks (app/services/link_intel.py): domain age + short-link expansion online; Google Safe Browsing only
+    # with a key (free for non-commercial use, console.cloud.google.com -> "Safe Browsing API")
+    link_checks_network: bool = True
+    google_safe_browsing_key: str = ""
+
     # Hosting
     cors_origins: list[str] = ["*"]  # e.g. ["https://scamshield.example.in"]; not needed when the web app is served by this API
     web_dist_dir: str = "frontend/dist"  # built React app; served at / when the folder exists

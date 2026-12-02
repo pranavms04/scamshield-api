@@ -6,6 +6,7 @@ os.environ.update({
     "DATABASE_URL": "sqlite+aiosqlite:///./test_scamshield.db",
     "AUTO_CREATE_TABLES": "true", "LLM_PROVIDER": "rules", "EMBEDDER": "hashing",
     "RATE_LIMIT_PER_MINUTE": "1000", "ENVIRONMENT": "test",
+    "LINK_CHECKS_NETWORK": "false",  # tests never depend on the internet
 })
 
 import asyncio  # noqa: E402

@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, StrictBool, field_validator, model_valida
 from app.models.enums import EntityType, ScamType, Verdict
 from app.schemas.common import OptionalPhone, OptionalUpi, OptionalUrl, SafeText, StrictModel
 from app.schemas.report import EntityReputation
+from app.services.link_intel import LinkCheck
 
 
 class CheckRequest(StrictModel):
@@ -46,6 +47,7 @@ class Signals(BaseModel):
     rule_flags: list[str]
     reputation: list[EntityReputation]
     similar_scams: list[SimilarScam]
+    link_checks: list[LinkCheck] = Field(default_factory=list, description="Warning signs found in each link")
 
 
 class CheckResponse(BaseModel):

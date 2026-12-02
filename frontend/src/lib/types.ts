@@ -32,6 +32,18 @@ export interface EntityReputation {
   top_scam_type: ScamType | null
   /** Outside scam databases that list it: public phishing feeds, or trusted lists our team imported */
   listings?: Listing[]
+  link_check?: LinkCheck | null
+}
+
+/** Warning signs in a link itself (GET lookup for links, and each link in a check) */
+export interface LinkCheck {
+  url: string
+  score: number
+  signs: { code: string; label: string }[]
+  expanded_to: string | null
+  domain_age_days: number | null
+  safe_browsing: boolean | null
+  attribution: string | null
 }
 
 export interface Listing { source: string; kind: 'feed' | 'trusted'; threat: string | null; reference: string | null; last_seen: string }
@@ -47,6 +59,7 @@ export interface CheckResponse {
     rule_flags: string[]
     reputation: EntityReputation[]
     similar_scams: SimilarScam[]
+    link_checks?: LinkCheck[]
   }
   explanation: { scam_type: ScamType; red_flags: string[]; advice: string; source: 'llm' | 'rules' } | null
   cached: boolean

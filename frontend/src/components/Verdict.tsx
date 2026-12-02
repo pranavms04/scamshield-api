@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { AlertTriangle, Ban, CheckCircle2, Copy, Link2, Lock, MessageSquareText, Phone, PhoneCall, ShieldAlert, ShieldCheck, ShieldQuestion, Wallet, XCircle } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { ENTITY_LABEL, SCAM_TYPE_LABEL, VERDICT_LABEL, pct, prettyPhone } from '../lib/format'
-import type { CheckResponse, EntityReputation, EntityType, Verdict } from '../lib/types'
+import type { CheckResponse, LinkCheck, EntityReputation, EntityType, Verdict } from '../lib/types'
 
 /* ------------------------------------------------------------------
    The result panel: the answer first, in big plain words, then simple
@@ -135,6 +135,37 @@ export function EntityValue({ type, value }: { type: EntityType; value: string }
   )
 }
 
+/** Warning signs in links, grouped per link. Credits Google when its Safe Browsing list was the source (required). */
+export function LinkSigns({ checks }: { checks: LinkCheck[] }) {
+  return (
+    <div className="mt-3 flex flex-col gap-3">
+      {checks.map((c) => (
+        <div key={c.url} className="rounded-lg border border-line bg-paper px-3 py-2.5">
+          <p className="flex items-center gap-1.5 text-sm font-medium text-ink">
+            <Link2 className="size-3.5 shrink-0 text-ink-3" aria-hidden />
+            <span className="min-w-0 truncate font-mono text-[13px]">{c.url}</span>
+          </p>
+          {c.expanded_to && <p className="mt-1 text-xs text-ink-3">Short link: leads to <span className="font-mono">{c.expanded_to}</span></p>}
+          <ul className="mt-1.5 flex flex-col gap-1">
+            {c.signs.map((s) => (
+              <li key={s.code + s.label} className="flex items-start gap-2 text-[15px] text-ink-2">
+                <AlertTriangle className={clsx('mt-1 size-4 shrink-0', s.code === 'safe_browsing' ? 'text-danger' : 'text-warn')} aria-hidden />
+                {s.label}
+              </li>
+            ))}
+          </ul>
+          {c.attribution && (
+            <p className="mt-1.5 text-xs text-ink-3">
+              <a href="https://developers.google.com/safe-browsing/v4/advisory" target="_blank" rel="noreferrer noopener" className="underline underline-offset-2">{c.attribution}</a>
+              {' '}· Google’s list isn’t perfect: a site can be unsafe without being listed.
+            </p>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function ReputationLine({ rep }: { rep: EntityReputation }) {
   const listing = rep.listings?.[0]
   if (rep.verified_reports > 0) {
@@ -183,6 +214,7 @@ export function VerdictPanel({ result, compact, preview }: { result: CheckRespon
   const topSim = signals.similar_scams[0]?.similarity ?? null
   const entities = Object.entries(result.detected_entities) as [EntityType, string[]][]
   const reps = new Map(signals.reputation.map((r) => [`${r.type}:${r.value}`, r]))
+  const linkSigns = (signals.link_checks ?? []).filter((c) => c.signs.length > 0)
 
   return (
     <article className={clsx('animate-rise overflow-hidden rounded-xl border bg-surface shadow-card', tone.ring)} aria-live="polite">
@@ -232,20 +264,23 @@ export function VerdictPanel({ result, compact, preview }: { result: CheckRespon
       </>)}
 
       {/* 3. Why */}
-      {signals.rule_flags.length > 0 && (
+      {(signals.rule_flags.length > 0 || linkSigns.length > 0) && (
         <section className="mx-5 mt-6 sm:mx-6">
           <h3 className="font-semibold text-ink">Why we think so</h3>
           {explanation && explanation.scam_type !== 'other' && (
             <p className="mt-1 text-sm text-ink-2">It looks like a <span className="font-medium text-ink">{SCAM_TYPE_LABEL[explanation.scam_type].toLowerCase()}</span> scam.</p>
           )}
-          <ul className="mt-2 flex flex-col gap-1.5">
-            {signals.rule_flags.map((f) => (
-              <li key={f} className="flex items-start gap-2 text-[15px] text-ink-2">
-                <AlertTriangle className="mt-1 size-4 shrink-0 text-warn" aria-hidden />
-                {f}
-              </li>
-            ))}
-          </ul>
+          {signals.rule_flags.length > 0 && (
+            <ul className="mt-2 flex flex-col gap-1.5">
+              {signals.rule_flags.map((f) => (
+                <li key={f} className="flex items-start gap-2 text-[15px] text-ink-2">
+                  <AlertTriangle className="mt-1 size-4 shrink-0 text-warn" aria-hidden />
+                  {f}
+                </li>
+              ))}
+            </ul>
+          )}
+          {linkSigns.length > 0 && <LinkSigns checks={linkSigns} />}
         </section>
       )}
 

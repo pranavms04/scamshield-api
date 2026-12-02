@@ -22,6 +22,7 @@ from app.services.bootstrap import bootstrap, feeds_loop
 from app.services.cache import TTLCache
 from app.services.classifier import ScamClassifier
 from app.services.embeddings import build_embedder
+from app.services.link_intel import LinkIntel
 from app.services.llm import build_explainer
 from app.services.login_guard import LoginGuard
 from app.services.mailer import build_mailer
@@ -44,6 +45,7 @@ async def lifespan(app: FastAPI):
         classifier=ScamClassifier.load_or_train(),
         embedder=app.state.embedder,
         explainer=build_explainer(s.llm_provider, s.ollama_url, s.ollama_model, s.llm_timeout_seconds),
+        links=LinkIntel(network=s.link_checks_network, google_key=s.google_safe_browsing_key),
     )
     app.state.limiter = SlidingWindowLimiter(s.rate_limit_per_minute)
     app.state.check_cache = TTLCache(s.check_cache_seconds)

@@ -52,13 +52,16 @@ async def my_reports(user: User = Depends(get_current_user), db: AsyncSession = 
 
 
 @router.get("/entities/lookup", response_model=EntityReputation)
-async def lookup_entity(type: EntityType, value: Annotated[str, Query(min_length=3, max_length=500)],
+async def lookup_entity(type: EntityType, value: Annotated[str, Query(min_length=3, max_length=500)], request: Request,
                         _: Client = Depends(get_client), db: AsyncSession = Depends(get_db)):
     try:
         normalized = entity_value_for(type, no_control_chars(value.strip()))
     except ValueError as e:
         raise RequestValidationError([{"loc": ("query", "value"), "msg": f"value {e}", "type": "value_error"}]) from None
-    return await get_reputation(db, type, normalized)
+    rep = await get_reputation(db, type, normalized)
+    if type == EntityType.url:
+        rep.link_check = await request.app.state.risk_engine.links.assess(normalized)
+    return rep
 
 
 # --- Moderation -------------------------------------------------------------

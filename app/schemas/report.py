@@ -79,3 +79,9 @@ class EntityReputation(BaseModel):
     reputation_score: float = Field(ge=0, le=1, description="0 = no evidence, 1 = confirmed scam")
     top_scam_type: ScamType | None
     listings: list[ListingInfo] = Field(default_factory=list, description="Active listings in outside scam databases")
+    link_check: "LinkCheck | None" = Field(default=None, description="Warning signs in the link itself (links only)")
+
+
+from app.services.link_intel import LinkCheck  # noqa: E402  (after EntityReputation to avoid a circular import)
+
+EntityReputation.model_rebuild()

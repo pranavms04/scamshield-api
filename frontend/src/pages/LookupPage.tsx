@@ -4,7 +4,7 @@ import { Flag, Link2, PhoneMissed, Search, ShieldAlert, ShieldQuestion, Wallet }
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, Button, Card, InputField, PageHeader } from '../components/ui'
-import { EntityValue } from '../components/Verdict'
+import { EntityValue, LinkSigns } from '../components/Verdict'
 import { ApiError, api, qs } from '../lib/api'
 import { ENTITY_LABEL, ENTITY_PLACEHOLDER, formatDate } from '../lib/format'
 import type { EntityReputation, EntityType } from '../lib/types'
@@ -40,7 +40,9 @@ export default function LookupPage() {
 
   const rep = lookup.data
   const listings = rep?.listings ?? []
-  const danger = !!rep && (rep.verified_reports > 0 || listings.length > 0)
+  const link = rep?.link_check ?? null
+  const danger = !!rep && (rep.verified_reports > 0 || listings.length > 0 || (link?.score ?? 0) >= 0.7)
+  const careful = !danger && !!rep && (rep.pending_reports > 0 || (link?.score ?? 0) >= 0.4)
   return (
     <>
       <PageHeader
@@ -95,15 +97,17 @@ export default function LookupPage() {
         {err && err.status !== 422 && <Alert tone="danger" title="We couldn’t look this up">{err.message}</Alert>}
         {rep && (
           <Card className="animate-rise overflow-hidden">
-            <div className={clsx('flex items-start gap-4 p-5 sm:p-6', danger ? 'bg-danger-soft' : rep.pending_reports ? 'bg-warn-soft' : '')}>
-              <div className={clsx('mt-0.5', danger ? 'text-danger' : rep.pending_reports ? 'text-warn' : 'text-ink-3')}>
+            <div className={clsx('flex items-start gap-4 p-5 sm:p-6', danger ? 'bg-danger-soft' : careful ? 'bg-warn-soft' : '')}>
+              <div className={clsx('mt-0.5', danger ? 'text-danger' : careful ? 'text-warn' : 'text-ink-3')}>
                 {danger ? <ShieldAlert className="size-6" aria-hidden /> : <ShieldQuestion className="size-6" aria-hidden />}
               </div>
               <div className="min-w-0 flex-1">
                 <h2 className="text-lg font-semibold text-ink">
                   {rep.verified_reports ? 'Scam alert: people reported this'
                     : listings.length ? 'Scam alert: listed in a scam database'
-                    : rep.pending_reports ? 'Reported, still being checked' : 'No reports found'}
+                    : danger ? 'Scam alert: this link looks fake'
+                    : rep.pending_reports ? 'Reported, still being checked'
+                    : careful ? 'Be careful: this link shows warning signs' : 'No reports found'}
                 </h2>
                 <div className="mt-2"><EntityValue type={rep.type} value={rep.value} /></div>
               </div>
@@ -113,6 +117,12 @@ export default function LookupPage() {
               <div className="p-4"><dt className="text-xs text-ink-3">Being checked</dt><dd className="mt-1 font-mono text-lg tabular">{rep.pending_reports}</dd></div>
               <div className="p-4"><dt className="text-xs text-ink-3">Scam databases</dt><dd className="mt-1 font-mono text-lg tabular">{listings.length}</dd></div>
             </dl>
+            {link && link.signs.length > 0 && (
+              <div className="border-t border-line px-5 py-4 sm:px-6">
+                <h3 className="text-sm font-semibold text-ink">Warning signs in this link</h3>
+                <LinkSigns checks={[link]} />
+              </div>
+            )}
             {listings.length > 0 && (
               <ul className="divide-y divide-line border-t border-line">
                 {listings.map((x) => (
@@ -137,6 +147,8 @@ export default function LookupPage() {
               <p>
                 {danger
                   ? 'Don’t pay, reply or share any code with this number, UPI ID or link. Block it.'
+                  : careful && link && (link.score >= 0.4)
+                    ? 'Don’t log in, pay or share details on this site. Open the company’s official app or type its address yourself.'
                   : rep.pending_reports > 0
                     ? 'Our team is still checking these reports. Be careful until then.'
                     : 'Nobody has reported it yet. That doesn’t mean it’s safe, because scammers change numbers often.'}
