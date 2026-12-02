@@ -23,6 +23,16 @@ from app.services.normalize import normalize_url
 log = logging.getLogger(__name__)
 
 GOOGLE_ATTRIBUTION = "Advisory provided by Google"
+GSB_ENDPOINT = "https://safebrowsing.googleapis.com/v4/threatMatches:find"
+GOOGLE_TEST_URL = "malware.testing.google.test/testing/malware/"  # Google keeps this listed for testing
+
+
+class GoogleError(Exception):
+    def __init__(self, status: int, reason: str):
+        self.status, self.reason = status, reason
+        hint = {400: "bad request", 403: "key not allowed: is the Safe Browsing API enabled for this key's project "
+                     "and the key restricted to it?", 429: "daily quota used up"}.get(status, "")
+        super().__init__(f"Google answered {status}" + (f": {reason}" if reason else "") + (f" ({hint})" if hint else ""))
 GOOGLE_ADVISORY_URL = "https://developers.google.com/safe-browsing/v4/advisory"
 OFFICIAL_DOMAINS = {d for doms in OFFICIAL.values() for d in doms}
 
@@ -39,7 +49,9 @@ class LinkCheck(BaseModel):
     signs: list[LinkSignOut] = Field(default_factory=list)
     expanded_to: str | None = Field(default=None, description="Where a short link really leads")
     domain_age_days: int | None = None
-    safe_browsing: bool | None = Field(default=None, description="True: listed by Google; None: not checked")
+    safe_browsing: bool | None = Field(default=None, description=(
+        "true: Google lists it as dangerous; false: Google was asked and doesn't list it; "
+        "null: not checked (no key, or Google didn't answer)"))
     attribution: str | None = None
 
 
@@ -64,9 +76,9 @@ class LinkIntel:
                                      headers={"User-Agent": "ScamShield link checker"}) as c:
             return await c.get(url)
 
-    async def _post(self, url: str, payload: dict) -> httpx.Response:
+    async def _post(self, url: str, payload: dict, headers: dict[str, str] | None = None) -> httpx.Response:
         async with httpx.AsyncClient(timeout=self.timeout) as c:
-            return await c.post(url, json=payload)
+            return await c.post(url, json=payload, headers=headers)
 
     async def domain_age_days(self, domain: str) -> int | None:
         if not self.network or not domain or domain in OFFICIAL_DOMAINS or domain in SHORTENERS:
@@ -117,33 +129,68 @@ class LinkIntel:
         self._expand.set(url, target or "")
         return target
 
-    async def safe_browsing(self, urls: list[str]) -> set[str]:
-        """URLs Google lists as dangerous (malware, phishing, unwanted software)."""
+    @staticmethod
+    def _gsb_payload(urls: list[str]) -> dict:
+        return {
+            "client": {"clientId": "scamshield", "clientVersion": "1.0"},
+            "threatInfo": {
+                "threatTypes": ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE", "POTENTIALLY_HARMFUL_APPLICATION"],
+                "platformTypes": ["ANY_PLATFORM"], "threatEntryTypes": ["URL"],
+                # Links are stored without a trailing "/", but Google lists "site/path/" and "site/path" as
+                # different entries, so ask about both forms
+                "threatEntries": [{"url": f"http://{v}"} for u in urls for v in dict.fromkeys((u, u + "/"))],
+            },
+        }
+
+    async def _ask_google(self, urls: list[str]) -> set[str]:
+        """One Safe Browsing request. The key goes in a header, never the URL, so it can't leak into logs.
+        Raises GoogleError with Google's own explanation (e.g. "API key not valid") when the call fails."""
+        r = await self._post(GSB_ENDPOINT, self._gsb_payload(urls), headers={"X-Goog-Api-Key": self.google_key})
+        if r.status_code != 200:
+            try:
+                reason = r.json().get("error", {}).get("message", "")
+            except ValueError:
+                reason = ""
+            raise GoogleError(r.status_code, reason)
+        return {m["threat"]["url"].split("://", 1)[-1].rstrip("/") for m in r.json().get("matches", [])}
+
+    async def safe_browsing(self, urls: list[str]) -> set[str] | None:
+        """URLs Google lists as dangerous. None = Google wasn't asked or didn't answer (no key, quota, bad key,
+        network), which must never look like "Google says it's clean"."""
         if not self.network or not self.google_key or not urls:
-            return set()
+            return None
         todo = [u for u in urls if self._gsb.get(u) is None]
         if todo:
-            payload = {
-                "client": {"clientId": "scamshield", "clientVersion": "1.0"},
-                "threatInfo": {
-                    "threatTypes": ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE", "POTENTIALLY_HARMFUL_APPLICATION"],
-                    "platformTypes": ["ANY_PLATFORM"], "threatEntryTypes": ["URL"],
-                    # Links are stored without a trailing "/", but Google lists "site/path/" and "site/path" as
-                    # different entries, so ask about both forms
-                    "threatEntries": [{"url": f"http://{v}"} for u in todo for v in dict.fromkeys((u, u + "/"))],
-                },
-            }
             try:
-                r = await self._post(f"https://safebrowsing.googleapis.com/v4/threatMatches:find?key={self.google_key}", payload)
-                if r.status_code != 200:
-                    raise RuntimeError(f"Safe Browsing answered {r.status_code}")
-                flagged = {m["threat"]["url"].split("://", 1)[-1].rstrip("/") for m in r.json().get("matches", [])}
-                for u in todo:
-                    self._gsb.set(u, u.rstrip("/") in flagged)
-            except Exception as e:  # quota, bad key, network: no Google sign this time (not cached)
-                log.warning("safe browsing lookup failed", extra={"extra_fields": {"error": type(e).__name__}})
-                return set()
+                flagged = await self._ask_google(todo)
+            except Exception as e:  # not cached: the next check tries again
+                detail = str(e) if isinstance(e, GoogleError) else type(e).__name__
+                log.warning("safe browsing lookup failed", extra={"extra_fields": {"error": detail}})
+                return None
+            for u in todo:
+                self._gsb.set(u, u.rstrip("/") in flagged)
         return {u for u in urls if self._gsb.get(u)}
+
+    async def log_self_test(self) -> None:
+        ok, detail = await self.self_test()
+        (log.info if ok else log.warning)(f"Google Safe Browsing: {detail}")
+
+    async def self_test(self) -> tuple[bool, str]:
+        """Ask Google about its own test page, which it always lists. Run at startup so the log says plainly
+        whether the integration works."""
+        if not self.google_key:
+            return False, "off (GOOGLE_SAFE_BROWSING_KEY is not set)"
+        if not self.network:
+            return False, "off (LINK_CHECKS_NETWORK=false)"
+        try:
+            flagged = await self._ask_google([GOOGLE_TEST_URL])
+        except GoogleError as e:
+            return False, f"NOT working: {e}"
+        except Exception as e:
+            return False, f"NOT working: could not reach Google ({type(e).__name__})"
+        if GOOGLE_TEST_URL.rstrip("/") in flagged:
+            return True, "working (Google's test page was flagged as expected)"
+        return False, "NOT working: Google answered but didn't flag its own test page"
 
     # --- the combined answer -----------------------------------------------------------------
     async def assess(self, url: str) -> LinkCheck:
@@ -170,5 +217,5 @@ class LinkIntel:
 
         return LinkCheck(url=url, score=_combine(signs), signs=[LinkSignOut(code=s.code, label=s.label) for s in signs],
                          expanded_to=expanded, domain_age_days=age,
-                         safe_browsing=(bool(flagged) if self.google_key and self.network else None),
+                         safe_browsing=None if flagged is None else bool(flagged),
                          attribution=GOOGLE_ATTRIBUTION if flagged else None)

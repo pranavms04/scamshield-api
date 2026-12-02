@@ -67,11 +67,11 @@ class FakeNet(LinkIntel):
         self.requested.append(url)
         return self.gets.get(url, httpx.Response(404))
 
-    async def _post(self, url, payload):
-        self.requested.append(url.split("?")[0])
+    async def _post(self, url, payload, headers=None):
+        self.requested.append(url)
         if isinstance(self.post, Exception):
             raise self.post
-        self.payload = payload
+        self.payload, self.headers = payload, headers
         return self.post
 
 
@@ -136,10 +136,40 @@ def test_google_match_on_the_trailing_slash_form_still_counts():
     assert c.safe_browsing is True and any(s.code == "safe_browsing" for s in c.signs)
 
 
+def test_key_goes_in_a_header_not_the_url():
+    net = FakeNet(post=httpx.Response(200, json={}), key="secret-key-123")
+    c = asyncio.run(net.assess("fine.example"))
+    assert c.safe_browsing is False                              # asked, and Google doesn't list it
+    assert net.headers == {"X-Goog-Api-Key": "secret-key-123"}
+    assert all("secret-key-123" not in u for u in net.requested)
+
+
+def test_self_test_says_plainly_whether_google_works():
+    ok = FakeNet(post=httpx.Response(200, json={"matches": [
+        {"threat": {"url": "http://malware.testing.google.test/testing/malware/"}}]}), key="k")
+    assert asyncio.run(ok.self_test()) == (True, "working (Google's test page was flagged as expected)")
+
+    invalid = {"error": {"message": "API key not valid. Please pass a valid API key."}}
+    bad_key = FakeNet(post=httpx.Response(400, json=invalid), key="k")
+    good, detail = asyncio.run(bad_key.self_test())
+    assert not good and "API key not valid" in detail and detail.startswith("NOT working")
+
+    blocked = FakeNet(post=httpx.Response(403, json={"error": {"message": "Requests to this API are blocked."}}), key="k")
+    assert "is the Safe Browsing API enabled" in asyncio.run(blocked.self_test())[1]
+
+    down = FakeNet(post=httpx.ConnectError("no route"), key="k")
+    assert asyncio.run(down.self_test()) == (False, "NOT working: could not reach Google (ConnectError)")
+
+    assert asyncio.run(FakeNet().self_test()) == (False, "off (GOOGLE_SAFE_BROWSING_KEY is not set)")
+    clean = FakeNet(post=httpx.Response(200, json={}), key="k")
+    assert "didn't flag its own test page" in asyncio.run(clean.self_test())[1]
+
+
 def test_google_failure_or_no_key_means_no_google_sign():
     net = FakeNet(post=httpx.ConnectError("down"), key="test-key")
     c = asyncio.run(net.assess("fine.example"))
-    assert c.safe_browsing is False and not any(s.code == "safe_browsing" for s in c.signs)
+    # a failed call is "not checked", never "Google says it's clean"
+    assert c.safe_browsing is None and not any(s.code == "safe_browsing" for s in c.signs)
     nokey = FakeNet()
     assert asyncio.run(nokey.assess("fine.example")).safe_browsing is None
     assert "https://safebrowsing.googleapis.com/v4/threatMatches:find" not in nokey.requested

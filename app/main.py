@@ -62,6 +62,12 @@ async def lifespan(app: FastAPI):
     if s.bootstrap_on_startup:
         await bootstrap(app.state.embedder, s.admin_email, s.admin_password, demo_data=s.demo_data)
     feeds_task = asyncio.create_task(feeds_loop(s.feeds_refresh_hours)) if s.feeds_refresh_hours > 0 else None
+    # One plain log line saying whether Google Safe Browsing works (asks Google about its own test page)
+    if s.google_safe_browsing_key:
+        gsb_task = asyncio.create_task(app.state.risk_engine.links.log_self_test())  # noqa: RUF006
+        app.state.background = [gsb_task]
+    else:
+        log.info("Google Safe Browsing: off (GOOGLE_SAFE_BROWSING_KEY is not set)")
     log.info("startup complete", extra={"extra_fields": {"env": s.environment, "llm": s.llm_provider}})
     yield
     if feeds_task:
