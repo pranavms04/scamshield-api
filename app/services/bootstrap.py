@@ -19,8 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import hash_password
 from app.db.session import SessionLocal
 from app.models import ExternalListing, ScamPattern, User
-from app.models.enums import Role, ScamType
-from app.services.feeds import FEEDS, MissingKey, download, prune_expired, upsert_listings
+from app.models.enums import EntityType, Role, ScamType
+from app.services.feeds import FEEDS, FeedItem, MissingKey, download, prune_expired, upsert_listings
 from app.services.llm import KEYWORD_TO_TYPE
 
 log = logging.getLogger(__name__)
@@ -55,11 +55,30 @@ async def ensure_admin(db: AsyncSession, email: str | None, password: str | None
     return True
 
 
-async def bootstrap(embedder, admin_email: str | None, admin_password: str | None) -> None:
+# Made-up values only. +1 202-555-01xx numbers are reserved for fiction, so they can't belong to a real person;
+# .example domains can never be registered.
+DEMO_SOURCE = "ScamShield demo data (test only)"
+DEMO_ITEMS = [
+    FeedItem(EntityType.phone, "+1 202 555 0143", "fake police (digital arrest)"),
+    FeedItem(EntityType.phone, "+1 202 555 0187", "fake electricity officer"),
+    FeedItem(EntityType.upi, "scamshield-test@ybl", "fake prize fee"),
+    FeedItem(EntityType.url, "sbi-kyc-update.example/login", "phishing"),
+]
+
+
+async def load_demo_data(db: AsyncSession) -> int:
+    stats = await upsert_listings(db, DEMO_ITEMS, source=DEMO_SOURCE, kind="trusted", ttl_days=None)
+    return stats["added"] + stats["refreshed"]
+
+
+async def bootstrap(embedder, admin_email: str | None, admin_password: str | None, demo_data: bool = False) -> None:
     async with SessionLocal() as db:
         if (n := await ensure_pattern_library(db, embedder)):
             log.info("loaded known-scam library", extra={"extra_fields": {"patterns": n}})
         await ensure_admin(db, admin_email, admin_password)
+        if demo_data:
+            log.warning("DEMO_DATA is on: made-up test entries loaded (turn it off in production)",
+                        extra={"extra_fields": {"entries": await load_demo_data(db)}})
 
 
 async def refresh_feeds_if_stale(hours: int) -> None:

@@ -34,6 +34,10 @@ services:
         value: "true"
       - key: FEEDS_REFRESH_HOURS
         value: "6"
+      # Test only: made-up scam numbers/UPI ID/link so every feature can be tried right away (see DEPLOY.md).
+      # Shown as "ScamShield demo data (test only)". Set to "false" (or delete) before real users arrive.
+      - key: DEMO_DATA
+        value: "true"
       # --- You type these in the dashboard (sync: false = not stored in git). Leaving any of them empty is OK. ---
       - key: ADMIN_EMAIL           # first admin account (for confirming reports through the API)
         sync: false

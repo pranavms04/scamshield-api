@@ -58,7 +58,7 @@ async def lifespan(app: FastAPI):
     if s.environment == "prod" and not s.email_enabled:
         log.warning("Email isn't set up (MAIL_PROVIDER=smtp + SMTP_HOST): password reset emails cannot be delivered")
     if s.bootstrap_on_startup:
-        await bootstrap(app.state.embedder, s.admin_email, s.admin_password)
+        await bootstrap(app.state.embedder, s.admin_email, s.admin_password, demo_data=s.demo_data)
     feeds_task = asyncio.create_task(feeds_loop(s.feeds_refresh_hours)) if s.feeds_refresh_hours > 0 else None
     log.info("startup complete", extra={"extra_fields": {"env": s.environment, "llm": s.llm_provider}})
     yield

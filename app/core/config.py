@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     admin_email: str = ""
     admin_password: str = ""
     feeds_refresh_hours: int = 0   # 0 = off (use scripts/import_feeds.py on a schedule instead)
+    # TEST deployments only: load a few made-up scam numbers/UPI IDs/links so every feature can be tried at once.
+    # Shown to users as "ScamShield demo data (test only)". Never turn on in production.
+    demo_data: bool = False
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

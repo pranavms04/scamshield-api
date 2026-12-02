@@ -4,7 +4,7 @@ import fc from 'fast-check'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { useFeedback } from '../components/feedback'
-import { VerdictPanel } from '../components/Verdict'
+import { VerdictPanel, isUnknown } from '../components/Verdict'
 import { VERDICT_LABEL } from '../lib/format'
 import { getToken } from '../lib/session'
 import type { CheckResponse } from '../lib/types'
@@ -54,12 +54,48 @@ describe('Result panel', () => {
   it('renders any API response without crashing and always says the verdict in words', () => {
     fc.assert(fc.property(randomResponse, (result) => {
       const { unmount, container } = render(<MemoryRouter><VerdictPanel result={result} /></MemoryRouter>)
-      expect(container.textContent).toContain(VERDICT_LABEL[result.verdict])
-      expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', String(Math.round(result.risk_score * 100)))
+      if (isUnknown(result)) {
+        // nothing known about it: say "not reported yet", never show a green "safe" meter
+        expect(container.textContent).toContain('We have no reports about this yet')
+        expect(screen.queryByRole('meter')).toBeNull()
+      } else {
+        expect(container.textContent).toContain(VERDICT_LABEL[result.verdict])
+        expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', String(Math.round(result.risk_score * 100)))
+      }
       // every copy button has an accessible name
       for (const b of within(container).queryAllByRole('button')) expect(b).toHaveAccessibleName()
       unmount()
     }), { numRuns: 200 })
+  })
+})
+
+describe('Checking just a number nobody reported', () => {
+  const base: CheckResponse = {
+    risk_score: 0, verdict: 'likely_safe', detected_entities: { phone: ['+12025550143'] },
+    signals: { classifier_probability: null, rule_flags: [], similar_scams: [],
+      reputation: [{ type: 'phone', value: '+12025550143', known: false, verified_reports: 0, pending_reports: 0, reputation_score: 0, top_scam_type: null }] },
+    explanation: null, cached: false, latency_ms: 5,
+  }
+
+  it('says "not reported yet" instead of "safe"', () => {
+    render(<MemoryRouter><VerdictPanel result={base} /></MemoryRouter>)
+    expect(screen.getByText('Not reported yet')).toBeInTheDocument()
+    expect(screen.getByText(/That doesn’t mean it’s safe/)).toBeInTheDocument()
+    expect(screen.queryByText('No warning signs found')).toBeNull()
+    expect(screen.queryByRole('meter')).toBeNull()
+  })
+
+  it('a message that looks fine still says "no warning signs"', () => {
+    render(<MemoryRouter><VerdictPanel result={{ ...base, signals: { ...base.signals, classifier_probability: 0.1 } }} /></MemoryRouter>)
+    expect(screen.getByText('No warning signs found')).toBeInTheDocument()
+  })
+
+  it('a listed number is a scam alert, not unknown', () => {
+    const listed = { ...base, risk_score: 0.95, verdict: 'high_risk' as const, signals: { ...base.signals, reputation: [{ ...base.signals.reputation[0],
+      known: true, reputation_score: 0.95, listings: [{ source: 'ScamShield demo data (test only)', kind: 'trusted' as const, threat: 'fake police', reference: null, last_seen: '2026-12-02T00:00:00Z' }] }] } }
+    render(<MemoryRouter><VerdictPanel result={listed} /></MemoryRouter>)
+    expect(screen.getByText('This is very likely a scam')).toBeInTheDocument()
+    expect(screen.getByText(/Listed by ScamShield demo data/)).toBeInTheDocument()
   })
 })
 

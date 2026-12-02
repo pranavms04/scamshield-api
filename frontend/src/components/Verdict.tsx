@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Ban, CheckCircle2, Copy, Link2, Lock, Phone, PhoneCall, ShieldAlert, ShieldCheck, Wallet, XCircle } from 'lucide-react'
+import { AlertTriangle, Ban, CheckCircle2, Copy, Link2, Lock, MessageSquareText, Phone, PhoneCall, ShieldAlert, ShieldCheck, ShieldQuestion, Wallet, XCircle } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { ENTITY_LABEL, SCAM_TYPE_LABEL, VERDICT_LABEL, pct, prettyPhone } from '../lib/format'
 import type { CheckResponse, EntityReputation, EntityType, Verdict } from '../lib/types'
@@ -37,6 +37,26 @@ const STEPS: Record<Verdict, { icon: ReactNode; text: string }[]> = {
   likely_safe: [
     { icon: <Lock className="size-4" />, text: 'Still, never share your OTP or PIN' },
   ],
+}
+
+/*
+ * Checking only a number, UPI ID or link that nobody has reported gives a 0 score, but that means "unknown", not
+ * "safe": scammers switch numbers all the time. Say so, instead of a green "No warning signs found".
+ */
+const UNKNOWN = {
+  label: 'Not reported yet',
+  headline: 'We have no reports about this yet',
+  sub: 'Nobody has reported it to us. That doesn’t mean it’s safe: scammers change numbers and links often.',
+  steps: [
+    { icon: <Lock className="size-4" />, text: 'Never share your OTP, UPI PIN or password, whoever asks' },
+    { icon: <XCircle className="size-4" />, text: 'Don’t pay or scan a QR code to “receive” money' },
+    { icon: <MessageSquareText className="size-4" />, text: 'Got a message from it? Check the message text too: it shows more' },
+  ],
+}
+
+export function isUnknown(result: CheckResponse): boolean {
+  return result.verdict === 'likely_safe' && result.signals.classifier_probability === null
+    && !result.signals.reputation.some((r) => r.verified_reports || r.pending_reports || r.listings?.length)
 }
 
 /** Three-part scale: Safe / Careful / Scam, matching the API's 40 and 70 cut-offs. */
@@ -152,8 +172,12 @@ export function ReputationLine({ rep }: { rep: EntityReputation }) {
  */
 export function VerdictPanel({ result, compact, preview }: { result: CheckResponse; compact?: boolean; preview?: boolean }) {
   compact = compact || preview
-  const tone = TONE[result.verdict]
-  const copy = COPY[result.verdict]
+  const unknown = isUnknown(result)
+  const tone = unknown
+    ? { text: 'text-ink-2', soft: 'bg-sunken', ring: 'border-line', icon: <ShieldQuestion className="size-7" aria-hidden /> }
+    : TONE[result.verdict]
+  const copy = unknown ? UNKNOWN : COPY[result.verdict]
+  const steps = unknown ? UNKNOWN.steps : STEPS[result.verdict]
   const { signals, explanation } = result
   const maxRep = Math.max(0, ...signals.reputation.map((r) => r.reputation_score))
   const topSim = signals.similar_scams[0]?.similarity ?? null
@@ -167,33 +191,35 @@ export function VerdictPanel({ result, compact, preview }: { result: CheckRespon
         <div className="flex items-start gap-3 sm:gap-4">
           <div className={clsx('shrink-0', tone.text)}>{tone.icon}</div>
           <div className="min-w-0 flex-1">
-            <p className={clsx('text-sm font-semibold', tone.text)}>{VERDICT_LABEL[result.verdict]}</p>
+            <p className={clsx('text-sm font-semibold', tone.text)}>{unknown ? UNKNOWN.label : VERDICT_LABEL[result.verdict]}</p>
             <h2 className="mt-0.5 text-xl font-semibold text-ink sm:text-2xl">{copy.headline}</h2>
             <p className="mt-1 text-ink-2">{copy.sub}</p>
           </div>
-          <div className="hidden shrink-0 text-right sm:block">
-            <p className="font-mono text-4xl leading-none font-medium text-ink tabular">{pct(result.risk_score)}</p>
-            <p className="mt-1 text-xs text-ink-3">risk score</p>
-          </div>
+          {!unknown && (
+            <div className="hidden shrink-0 text-right sm:block">
+              <p className="font-mono text-4xl leading-none font-medium text-ink tabular">{pct(result.risk_score)}</p>
+              <p className="mt-1 text-xs text-ink-3">risk score</p>
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="px-5 pt-5 sm:px-6">
+      {!unknown && <div className="px-5 pt-5 sm:px-6">
         <div className="mb-3 flex items-baseline justify-between sm:hidden">
           <span className="text-sm text-ink-2">Risk score</span>
           <span className="font-mono text-2xl font-medium text-ink tabular">{pct(result.risk_score)}<span className="text-sm text-ink-3"> / 100</span></span>
         </div>
         <RiskScale score={result.risk_score} />
-      </div>
+      </div>}
 
       {!preview && (<>
       {/* 2. What to do */}
       <section className="mx-5 mt-6 sm:mx-6">
         <h3 className="font-semibold text-ink">What you should do</h3>
         <ul className="mt-2 grid gap-2">
-          {STEPS[result.verdict].map((s) => (
+          {steps.map((s) => (
             <li key={s.text} className="flex items-start gap-2.5 rounded-lg bg-paper px-3 py-2.5 text-[15px] text-ink">
-              <span className={clsx('mt-0.5 shrink-0', result.verdict === 'likely_safe' ? 'text-safe' : tone.text)} aria-hidden>{s.icon}</span>
+              <span className={clsx('mt-0.5 shrink-0', result.verdict === 'likely_safe' && !unknown ? 'text-safe' : tone.text)} aria-hidden>{s.icon}</span>
               {s.text}
             </li>
           ))}

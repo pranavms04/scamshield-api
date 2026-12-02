@@ -72,3 +72,19 @@ def test_hosting_defaults(monkeypatch):
     assert Settings(environment="test", public_url="https://my.domain").public_url == "https://my.domain"
     prod = Settings(environment="prod", jwt_secret="x" * 40, mail_provider="smtp", smtp_host="")
     assert prod.smtp_ready is False and prod.email_enabled is False
+
+
+def test_demo_data_makes_the_test_values_scam_alerts(client):
+    from tests.conftest import register_and_login
+    assert run(b.load_demo_data) == 4
+    assert run(b.load_demo_data) == 4  # reloading refreshes, no duplicates
+    assert run(lambda db: db.scalar(select(func.count(ExternalListing.id)))) == 4
+    h = register_and_login(client)
+    for t, v in [("phone", "+1 202-555-0143"), ("phone", "+1 202 555 0187"), ("upi", "scamshield-test@ybl"),
+                 ("url", "https://sbi-kyc-update.example/login")]:
+        r = client.get("/v1/entities/lookup", params={"type": t, "value": v}, headers=h).json()
+        assert r["reputation_score"] == 0.95, v
+        assert r["listings"][0]["source"] == "ScamShield demo data (test only)"
+    msg = "Your electricity will be disconnected tonight. Call officer +1 202-555-0187 immediately."
+    assert client.post("/v1/check", json={"message": msg}, headers=h).json()["verdict"] == "high_risk"
+    assert client.post("/v1/check", json={"upi_id": "scamshield-test@ybl"}, headers=h).json()["verdict"] == "high_risk"
