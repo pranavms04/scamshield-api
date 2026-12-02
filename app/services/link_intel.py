@@ -24,7 +24,9 @@ log = logging.getLogger(__name__)
 
 GOOGLE_ATTRIBUTION = "Advisory provided by Google"
 GSB_ENDPOINT = "https://safebrowsing.googleapis.com/v4/threatMatches:find"
-GOOGLE_TEST_URL = "malware.testing.google.test/testing/malware/"  # Google keeps this listed for testing
+# Google's official v4 test pages (listed in the google/safebrowsing reference implementation): always on the list
+GOOGLE_TEST_URLS = ["testsafebrowsing.appspot.com/apiv4/ANY_PLATFORM/MALWARE/URL/",
+                    "testsafebrowsing.appspot.com/apiv4/ANY_PLATFORM/SOCIAL_ENGINEERING/URL/"]
 
 
 class GoogleError(Exception):
@@ -183,14 +185,14 @@ class LinkIntel:
         if not self.network:
             return False, "off (LINK_CHECKS_NETWORK=false)"
         try:
-            flagged = await self._ask_google([GOOGLE_TEST_URL])
+            flagged = await self._ask_google(GOOGLE_TEST_URLS)
         except GoogleError as e:
             return False, f"NOT working: {e}"
         except Exception as e:
             return False, f"NOT working: could not reach Google ({type(e).__name__})"
-        if GOOGLE_TEST_URL.rstrip("/") in flagged:
+        if any(u.rstrip("/") in flagged for u in GOOGLE_TEST_URLS):
             return True, "working (Google's test page was flagged as expected)"
-        return False, "NOT working: Google answered but didn't flag its own test page"
+        return False, "NOT working: Google answered but didn't flag its own test pages"
 
     # --- the combined answer -----------------------------------------------------------------
     async def assess(self, url: str) -> LinkCheck:

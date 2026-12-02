@@ -146,7 +146,7 @@ def test_key_goes_in_a_header_not_the_url():
 
 def test_self_test_says_plainly_whether_google_works():
     ok = FakeNet(post=httpx.Response(200, json={"matches": [
-        {"threat": {"url": "http://malware.testing.google.test/testing/malware/"}}]}), key="k")
+        {"threat": {"url": "http://testsafebrowsing.appspot.com/apiv4/ANY_PLATFORM/MALWARE/URL/"}}]}), key="k")
     assert asyncio.run(ok.self_test()) == (True, "working (Google's test page was flagged as expected)")
 
     invalid = {"error": {"message": "API key not valid. Please pass a valid API key."}}
@@ -162,7 +162,10 @@ def test_self_test_says_plainly_whether_google_works():
 
     assert asyncio.run(FakeNet().self_test()) == (False, "off (GOOGLE_SAFE_BROWSING_KEY is not set)")
     clean = FakeNet(post=httpx.Response(200, json={}), key="k")
-    assert "didn't flag its own test page" in asyncio.run(clean.self_test())[1]
+    assert "didn't flag its own test pages" in asyncio.run(clean.self_test())[1]
+    # asks about Google's official v4 test pages, in both slash forms
+    asked = [e["url"] for e in clean.payload["threatInfo"]["threatEntries"]]
+    assert "http://testsafebrowsing.appspot.com/apiv4/ANY_PLATFORM/MALWARE/URL/" in asked
 
 
 def test_google_failure_or_no_key_means_no_google_sign():

@@ -109,8 +109,10 @@ and Google catch, so keep those on too.
    for anything else if it leaks.
 6. Add it to the app: on Render, the web service's **Environment** tab → `GOOGLE_SAFE_BROWSING_KEY` → **Save** (Render
    redeploys); on your own server, put it in `.env.production` and run `docker compose … up -d`.
-7. Check it: look up a link Google flags (for example one from today's OpenPhish feed). The result shows "Google Safe
-   Browsing lists this site as dangerous" with "Advisory provided by Google".
+7. Check it: Render's log shows `Google Safe Browsing: working` a few seconds after startup (or `NOT working: …` with
+   Google's reason). On the site, look up the link `testsafebrowsing.appspot.com/apiv4/ANY_PLATFORM/MALWARE/URL/`
+   (Google's official test page, harmless): it shows "Google Safe Browsing lists this site as dangerous" with
+   "Advisory provided by Google".
 
 Terms to respect: free use is **non-commercial only** (no ads, no paid plans); if ScamShield earns money, switch to
 Google **Web Risk** (paid) or get a separate agreement. Warnings must credit Google and say protection isn't
