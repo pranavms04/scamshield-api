@@ -120,7 +120,8 @@ for r in (auth.router, reports.router, check.router, analytics.router, feedback.
     app.include_router(r)
 
 
-@app.get("/health", tags=["ops"])
+# HEAD too: hosts and uptime monitors check with HEAD, and a 405 there can look like the site is down
+@app.api_route("/health", methods=["GET", "HEAD"], tags=["ops"])
 async def health():
     async with SessionLocal() as db:
         await db.execute(text("SELECT 1"))
@@ -136,7 +137,7 @@ API_PREFIXES = ("v1/", "health", "docs", "openapi.json")
 if (WEB_DIST / "index.html").is_file():
     app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
 
-    @app.get("/{path:path}", include_in_schema=False)
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     async def web_app(path: str):
         if path.startswith(API_PREFIXES):
             raise HTTPException(404, "Not found")

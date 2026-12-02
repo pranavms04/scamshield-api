@@ -125,7 +125,15 @@ def test_google_safe_browsing_hit_and_attribution():
     net = FakeNet(post=hit, key="test-key")
     c = asyncio.run(net.assess("bad.example/x"))
     assert c.safe_browsing is True and c.score >= 0.9 and c.attribution == "Advisory provided by Google"
-    assert net.payload["threatInfo"]["threatEntries"] == [{"url": "http://bad.example/x"}]
+    assert net.payload["threatInfo"]["threatEntries"] == [{"url": "http://bad.example/x"}, {"url": "http://bad.example/x/"}]
+
+
+def test_google_match_on_the_trailing_slash_form_still_counts():
+    # Google's own test page is listed as ".../testing/malware/"; we store links without the final "/"
+    hit = httpx.Response(200, json={"matches": [{"threat": {"url": "http://malware.testing.google.test/testing/malware/"}}]})
+    net = FakeNet(post=hit, key="test-key")
+    c = asyncio.run(net.assess("malware.testing.google.test/testing/malware"))
+    assert c.safe_browsing is True and any(s.code == "safe_browsing" for s in c.signs)
 
 
 def test_google_failure_or_no_key_means_no_google_sign():

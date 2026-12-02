@@ -128,16 +128,18 @@ class LinkIntel:
                 "threatInfo": {
                     "threatTypes": ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE", "POTENTIALLY_HARMFUL_APPLICATION"],
                     "platformTypes": ["ANY_PLATFORM"], "threatEntryTypes": ["URL"],
-                    "threatEntries": [{"url": f"http://{u}"} for u in todo],
+                    # Links are stored without a trailing "/", but Google lists "site/path/" and "site/path" as
+                    # different entries, so ask about both forms
+                    "threatEntries": [{"url": f"http://{v}"} for u in todo for v in dict.fromkeys((u, u + "/"))],
                 },
             }
             try:
                 r = await self._post(f"https://safebrowsing.googleapis.com/v4/threatMatches:find?key={self.google_key}", payload)
                 if r.status_code != 200:
                     raise RuntimeError(f"Safe Browsing answered {r.status_code}")
-                flagged = {m["threat"]["url"].split("://", 1)[-1] for m in r.json().get("matches", [])}
+                flagged = {m["threat"]["url"].split("://", 1)[-1].rstrip("/") for m in r.json().get("matches", [])}
                 for u in todo:
-                    self._gsb.set(u, u in flagged)
+                    self._gsb.set(u, u.rstrip("/") in flagged)
             except Exception as e:  # quota, bad key, network: no Google sign this time (not cached)
                 log.warning("safe browsing lookup failed", extra={"extra_fields": {"error": type(e).__name__}})
                 return set()

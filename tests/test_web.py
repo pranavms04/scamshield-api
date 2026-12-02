@@ -25,3 +25,9 @@ def test_no_path_traversal(client):
 def test_security_headers(client):
     r = client.get("/")
     assert r.headers["X-Content-Type-Options"] == "nosniff" and r.headers["X-Frame-Options"] == "DENY"
+
+
+def test_head_requests_work_for_hosts_and_monitors(client):
+    r = client.head("/")
+    assert r.status_code == 200 and r.content == b""
+    assert client.head("/app/report").status_code == 200

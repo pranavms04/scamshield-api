@@ -88,3 +88,9 @@ def test_demo_data_makes_the_test_values_scam_alerts(client):
     msg = "Your electricity will be disconnected tonight. Call officer +1 202-555-0187 immediately."
     assert client.post("/v1/check", json={"message": msg}, headers=h).json()["verdict"] == "high_risk"
     assert client.post("/v1/check", json={"upi_id": "scamshield-test@ybl"}, headers=h).json()["verdict"] == "high_risk"
+
+
+def test_health_answers_head_requests(client):
+    # Render and uptime monitors probe with HEAD; a 405 there can look like downtime
+    r = client.head("/health")
+    assert r.status_code == 200 and r.content == b""
