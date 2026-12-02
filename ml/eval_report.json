@@ -1,0 +1,257 @@
+{
+  "training_data_sha256": "8d23c1e90ebd",
+  "test_set": {
+    "messages": 96,
+    "scams": 41,
+    "safe": 55,
+    "hard": 25,
+    "file": "ml/data/eval_messages.csv"
+  },
+  "training_messages": 180,
+  "scams_caught": {
+    "value": 0.829,
+    "hits": 34,
+    "n": 41,
+    "ci95": [
+      0.687,
+      0.915
+    ]
+  },
+  "scam_alert_on_scams": {
+    "value": 0.171,
+    "hits": 7,
+    "n": 41,
+    "ci95": [
+      0.085,
+      0.313
+    ]
+  },
+  "false_alarms": {
+    "value": 0.127,
+    "hits": 7,
+    "n": 55,
+    "ci95": [
+      0.063,
+      0.24
+    ]
+  },
+  "wrongly_red": {
+    "value": 0.0,
+    "hits": 0,
+    "n": 55,
+    "ci95": [
+      0.0,
+      0.065
+    ]
+  },
+  "by_difficulty": {
+    "normal": {
+      "scams_caught": {
+        "value": 0.912,
+        "hits": 31,
+        "n": 34,
+        "ci95": [
+          0.77,
+          0.97
+        ]
+      },
+      "false_alarms": {
+        "value": 0.081,
+        "hits": 3,
+        "n": 37,
+        "ci95": [
+          0.028,
+          0.213
+        ]
+      }
+    },
+    "hard": {
+      "scams_caught": {
+        "value": 0.429,
+        "hits": 3,
+        "n": 7,
+        "ci95": [
+          0.158,
+          0.75
+        ]
+      },
+      "false_alarms": {
+        "value": 0.222,
+        "hits": 4,
+        "n": 18,
+        "ci95": [
+          0.09,
+          0.452
+        ]
+      }
+    }
+  },
+  "scams_caught_by_type": {
+    "delivery": {
+      "value": 0.667,
+      "hits": 2,
+      "n": 3,
+      "ci95": [
+        0.208,
+        0.939
+      ]
+    },
+    "fake_job": {
+      "value": 0.4,
+      "hits": 2,
+      "n": 5,
+      "ci95": [
+        0.118,
+        0.769
+      ]
+    },
+    "impersonation": {
+      "value": 0.857,
+      "hits": 6,
+      "n": 7,
+      "ci95": [
+        0.487,
+        0.974
+      ]
+    },
+    "investment": {
+      "value": 0.75,
+      "hits": 3,
+      "n": 4,
+      "ci95": [
+        0.301,
+        0.954
+      ]
+    },
+    "kyc_update": {
+      "value": 0.833,
+      "hits": 5,
+      "n": 6,
+      "ci95": [
+        0.436,
+        0.97
+      ]
+    },
+    "loan_app": {
+      "value": 1.0,
+      "hits": 3,
+      "n": 3,
+      "ci95": [
+        0.438,
+        1.0
+      ]
+    },
+    "lottery_prize": {
+      "value": 1.0,
+      "hits": 3,
+      "n": 3,
+      "ci95": [
+        0.438,
+        1.0
+      ]
+    },
+    "other": {
+      "value": 1.0,
+      "hits": 6,
+      "n": 6,
+      "ci95": [
+        0.61,
+        1.0
+      ]
+    },
+    "upi_collect": {
+      "value": 1.0,
+      "hits": 4,
+      "n": 4,
+      "ci95": [
+        0.51,
+        1.0
+      ]
+    }
+  },
+  "ranking_auc": {
+    "combined": 0.927,
+    "classifier_only": 0.947,
+    "rules_only": 0.608
+  },
+  "confusion": {
+    "scam->likely_safe": 7,
+    "scam->suspicious": 27,
+    "scam->high_risk": 7,
+    "safe->likely_safe": 48,
+    "safe->suspicious": 7,
+    "safe->high_risk": 0
+  },
+  "missed_scams": [
+    {
+      "text": "Your account statement is ready. Sign in to view it at secure-statement-view.com/login",
+      "score": 0.281
+    },
+    {
+      "text": "Congratulations! Your resume has been shortlisted by Flipkart. Pay Rs 1500 for interview slot booking via UPI",
+      "score": 0.16
+    },
+    {
+      "text": "We are hiring for data entry from home. Weekly payout up to Rs 25,000. No experience needed. Message us on Telegram @easyjobs",
+      "score": 0.354
+    },
+    {
+      "text": "Ghar baithe kamaye 1500 roz. Sirf mobile chahiye. Abhi join karein",
+      "score": 0.395
+    },
+    {
+      "text": "Hi it's your boss. I'm in a meeting, can you buy 5 Amazon gift cards of Rs 2000 and send me the codes? Will reimburse",
+      "score": 0.347
+    },
+    {
+      "text": "Hello, sorry wrong number. You seem nice though, where are you from? I trade gold futures, maybe I can share some tips",
+      "score": 0.375
+    },
+    {
+      "text": "Your Amazon order is stuck. Confirm your address and pay Rs 10 to reschedule: amzn-delivery.xyz",
+      "score": 0.38
+    }
+  ],
+  "false_alarm_examples": [
+    {
+      "text": "Dear customer, Re-KYC is due for your account. Please visit your home branch or use the official YONO app. SBI never asks for details on calls.",
+      "score": 0.486,
+      "verdict": "suspicious"
+    },
+    {
+      "text": "Your PAN is now linked with your Aadhaar. - Income Tax Department",
+      "score": 0.646,
+      "verdict": "suspicious"
+    },
+    {
+      "text": "Last chance! 50% off on all shoes at Bata this weekend only",
+      "score": 0.4,
+      "verdict": "suspicious"
+    },
+    {
+      "text": "You won! Our team took first prize at the hackathon",
+      "score": 0.426,
+      "verdict": "suspicious"
+    },
+    {
+      "text": "Cashback of Rs 25 credited to your Paytm wallet for the electricity bill payment",
+      "score": 0.445,
+      "verdict": "suspicious"
+    },
+    {
+      "text": "Your parcel from Blue Dart (AWB 7012345) will be delivered today between 2 PM and 6 PM",
+      "score": 0.412,
+      "verdict": "suspicious"
+    },
+    {
+      "text": "Grandma wants to video call this evening",
+      "score": 0.487,
+      "verdict": "suspicious"
+    }
+  ],
+  "leakage": [],
+  "limits": [
+    "This test looks at the message text only. On the live site we also check reports about the numbers, UPI IDs and links in it, which can only add warnings, so real scams are caught at least this often.",
+    "The test messages were written by our team to look like real ones. Real messages can be different, so treat these numbers as a guide, not a promise."
+  ]
+}

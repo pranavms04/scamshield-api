@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { Link } from 'react-router-dom'
 import { AlertTriangle, Ban, CheckCircle2, Copy, Link2, Lock, Phone, PhoneCall, ShieldAlert, ShieldCheck, Wallet, XCircle } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { ENTITY_LABEL, SCAM_TYPE_LABEL, VERDICT_LABEL, pct, prettyPhone } from '../lib/format'
@@ -237,6 +238,9 @@ export function VerdictPanel({ result, compact }: { result: CheckResponse; compa
           <p className="pt-3 pb-1 text-xs text-ink-3">
             If a number or link was confirmed as a scam, we always show a scam alert, even if the message itself looks normal.
           </p>
+          <Link to="/accuracy" className="inline-flex min-h-10 items-center text-sm font-medium text-brand underline underline-offset-2 hover:text-brand-hover">
+            How accurate is this?
+          </Link>
         </details>
       )}
 

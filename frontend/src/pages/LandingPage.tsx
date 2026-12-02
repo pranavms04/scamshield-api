@@ -64,6 +64,7 @@ export default function LandingPage() {
         <nav className="flex items-center gap-1 sm:gap-2" aria-label="Main">
           <a href="#how" className="hidden h-10 items-center rounded-md px-3 text-sm text-ink-2 hover:text-ink md:flex">How it works</a>
           <a href="#faq" className="hidden h-10 items-center rounded-md px-3 text-sm text-ink-2 hover:text-ink md:flex">FAQ</a>
+          <Link to="/accuracy" className="hidden h-10 items-center rounded-md px-3 text-sm text-ink-2 hover:text-ink md:flex">Accuracy</Link>
           {user ? (
             <ButtonLink to="/app" size="sm">Open app</ButtonLink>
           ) : (
@@ -197,6 +198,9 @@ export default function LandingPage() {
             <button onClick={feedback.open} className="mt-4 inline-flex min-h-10 items-center text-sm font-medium text-brand underline underline-offset-2 hover:text-brand-hover cursor-pointer">
               Send us feedback
             </button>
+            <Link to="/accuracy" className="mt-4 ml-5 inline-flex min-h-10 items-center text-sm font-medium text-brand underline underline-offset-2 hover:text-brand-hover">
+              How accurate is it?
+            </Link>
           </div>
           <HelplineNote />
         </div>

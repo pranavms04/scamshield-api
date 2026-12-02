@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { FileText, Flag, LogOut, MessageSquareHeart, Search, ShieldCheck, UserCog } from 'lucide-react'
+import { FileText, Flag, Gauge, LogOut, MessageSquareHeart, Search, ShieldCheck, UserCog } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
@@ -58,6 +58,12 @@ function Sidebar() {
               className="flex h-11 w-full items-center gap-3 rounded-md px-3 text-[15px] text-ink-2 transition-colors duration-150 hover:bg-sunken hover:text-ink cursor-pointer">
               <MessageSquareHeart className="size-5" aria-hidden /> Send feedback
             </button>
+          </li>
+          <li>
+            <NavLink to="/accuracy"
+              className="flex h-11 items-center gap-3 rounded-md px-3 text-[15px] text-ink-2 transition-colors duration-150 hover:bg-sunken hover:text-ink">
+              <Gauge className="size-5" aria-hidden /> How accurate is it?
+            </NavLink>
           </li>
         </ul>
       </nav>

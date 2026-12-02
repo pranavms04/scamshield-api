@@ -69,3 +69,11 @@ def extract_entities(text: str) -> dict[EntityType, list[str]]:
         if (v := normalize_phone(m)):
             found[EntityType.phone].add(v)
     return {t: sorted(v) for t, v in found.items() if v}
+
+
+def canonical_text(text: str) -> str:
+    """Undo common filter-dodging tricks: invisible characters ("K\u200bYC"), full-width letters, and extra spaces
+    or line breaks ("India  Post", "to\nreceive"). Found by the behaviour tests in tests/test_model_quality.py."""
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+    return " ".join(text.split())

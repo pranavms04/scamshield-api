@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 import app.models  # noqa: F401  (registers all tables on Base.metadata)
-from app.api import analytics, auth, check, feedback, reports
+from app.api import accuracy, analytics, auth, check, feedback, reports
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.db.base import Base
@@ -99,7 +99,7 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
     return JSONResponse(status_code=422, content={"detail": "Validation failed", "errors": errors})
 
 
-for r in (auth.router, reports.router, check.router, analytics.router, feedback.router):
+for r in (auth.router, reports.router, check.router, analytics.router, feedback.router, accuracy.router):
     app.include_router(r)
 
 

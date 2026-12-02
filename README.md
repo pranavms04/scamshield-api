@@ -41,6 +41,8 @@ Citizen/Moderator ─JWT──▶   │                       ├─▶ Reputati
 | POST/GET | `/v1/reports`, `/v1/reports/mine` | citizen |
 | GET/POST | `/v1/moderation/reports`, `.../{id}/decision` | moderator, admin |
 | GET | `/v1/analytics/trending`, `/scam-types`, `/daily-checks` | moderator, admin |
+| POST | `/v1/feedback` · GET `/v1/feedback`, `/v1/feedback/summary` | anyone · moderator, admin |
+| GET | `/v1/model/accuracy` (held-out test results + live "was this helpful?" rate) | anyone |
 | GET | `/health` | anyone |
 
 Interactive docs: `http://localhost:8000/docs`
@@ -85,9 +87,32 @@ IBM Plex Sans/Mono; WCAG AA contrast, visible focus, keyboard-friendly, reduced-
 ## Test
 
 ```bash
-pytest -q        # 74 tests, ~5 s, no network needed
+pytest -q        # ~150 tests incl. fuzzing and model-quality checks, ~25 s, no network needed
 ruff check .
+cd frontend && npm test
 ```
+
+## How accurate is it?
+
+Measured on a **held-out test set** (`ml/data/eval_messages.csv`, 96 messages the model never trains on, 25 of them
+deliberately tricky) with the same scoring formula the API uses:
+
+```bash
+python -m ml.evaluate     # prints the numbers, misses and false alarms; writes ml/eval_report.json
+```
+
+| | Result | 95% range |
+|---|---|---|
+| Scams warned about ("Be careful" or "Scam alert") | 34 / 41 (83%) | 69–92% |
+| Normal messages wrongly warned about | 7 / 55 (13%) | 6–24% |
+| Normal messages wrongly marked "Scam alert" | 0 / 55 | 0–7% |
+
+Clever scams without the usual tricks are caught less often (3 of 7). The test set is small and hand-written, so the
+ranges matter; real labelled messages (moderator-verified reports) should replace it over time.
+`tests/test_model_quality.py` fails CI if accuracy drops below set floors, if the published report can't be reproduced,
+if test messages leak into training data, or if simple tricks (spacing, letter case, invisible characters, a different
+phone number) change the verdict. The site shows these numbers to users at `/accuracy`, next to the live
+"Was this result helpful?" rate.
 
 CI (GitHub Actions) runs lint and tests, applies the migrations up/down/up on real PostgreSQL + pgvector, and builds the Docker image.
 

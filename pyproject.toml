@@ -13,6 +13,7 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.ruff.lint.per-file-ignores]
 "app/services/rules.py" = ["E501"]  # regex patterns read better on one line
 "ml/make_seed.py" = ["E501"]        # data, not code
+"ml/make_eval.py" = ["E501"]        # data, not code
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI's dependency-injection markers are designed to be used as defaults

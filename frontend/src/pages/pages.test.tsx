@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import fc from 'fast-check'
-import { Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { useFeedback } from '../components/feedback'
 import { VerdictPanel } from '../components/Verdict'
@@ -9,6 +9,7 @@ import { VERDICT_LABEL } from '../lib/format'
 import { getToken } from '../lib/session'
 import type { CheckResponse } from '../lib/types'
 import { jsonBody, mockApi, renderApp } from '../test/utils'
+import AccuracyPage from './AccuracyPage'
 import CheckPage from './CheckPage'
 import LoginPage from './LoginPage'
 import RegisterPage from './RegisterPage'
@@ -52,7 +53,7 @@ const randomResponse: fc.Arbitrary<CheckResponse> = fc.record({
 describe('Result panel', () => {
   it('renders any API response without crashing and always says the verdict in words', () => {
     fc.assert(fc.property(randomResponse, (result) => {
-      const { unmount, container } = render(<VerdictPanel result={result} />)
+      const { unmount, container } = render(<MemoryRouter><VerdictPanel result={result} /></MemoryRouter>)
       expect(container.textContent).toContain(VERDICT_LABEL[result.verdict])
       expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', String(Math.round(result.risk_score * 100)))
       // every copy button has an accessible name
@@ -296,5 +297,58 @@ describe('Feedback', () => {
     await user.click(within(dialog).getByRole('radio', { name: 'Okay' }))
     await user.click(within(dialog).getByRole('button', { name: 'Send feedback' }))
     expect(await within(dialog).findByText('Please wait a minute')).toBeInTheDocument()
+  })
+})
+
+/* ------------------------------ Accuracy page ------------------------------ */
+
+describe('Accuracy page', () => {
+  const rate = (hits: number, n: number) => ({ value: hits / n, hits, n, ci95: [0.69, 0.92] as [number, number] })
+  const test = {
+    test_set: { messages: 96, scams: 41, safe: 55, hard: 25 }, training_messages: 180,
+    scams_caught: rate(34, 41), scam_alert_on_scams: rate(7, 41), false_alarms: rate(7, 55), wrongly_red: rate(0, 55),
+    by_difficulty: { normal: { scams_caught: rate(31, 34), false_alarms: rate(3, 37) }, hard: { scams_caught: rate(3, 7), false_alarms: rate(4, 18) } },
+    scams_caught_by_type: { kyc_update: rate(5, 6), fake_job: rate(2, 5) },
+    ranking_auc: { combined: 0.93, classifier_only: 0.95, rules_only: 0.61 },
+    limits: ['Offline test: no reputation.'],
+  }
+
+  it('shows exact counts, the uncertainty range and what a safe result really means', async () => {
+    mockApi(() => ({ status: 200, body: { test, live: { answers: 3, helpful_pct: null, min_answers: 20 } } }))
+    renderApp(<AccuracyPage />)
+    expect(await screen.findByText(/96 messages it had never seen before/)).toBeInTheDocument()
+    expect(screen.getByText('Scams it warned you about').parentElement).toHaveTextContent('34 of 41')
+    expect(screen.getByText('Scams it warned you about').parentElement).toHaveTextContent('likely between 69% and 92%')
+    expect(screen.getByText(/is not a guarantee/)).toBeInTheDocument()
+    expect(screen.getByText(/Not enough answers yet \(3 of 20 needed\)/)).toBeInTheDocument()
+    expect(screen.getByText('Fake job or task')).toBeInTheDocument()
+  })
+
+  it('shows the live helpful rate once there are enough answers', async () => {
+    mockApi(() => ({ status: 200, body: { test, live: { answers: 120, helpful_pct: 86.7, min_answers: 20 } } }))
+    renderApp(<AccuracyPage />)
+    expect(await screen.findByText('87%')).toBeInTheDocument()
+    expect(screen.getByText('of 120 people said their result was helpful.')).toBeInTheDocument()
+  })
+})
+
+describe('Session privacy', () => {
+  it('forgets the previous user’s data on sign-out, but not when a guest first opens a page', async () => {
+    const { QueryClient, QueryClientProvider, useQueryClient } = await import('@tanstack/react-query')
+    const { AuthProvider } = await import('../lib/auth')
+    const { saveSession, clearSession } = await import('../lib/session')
+    const { act } = await import('@testing-library/react')
+    mockApi(() => ({ status: 200, body: { id: 1, full_name: 'A', email: 'a@example.com', role: 'citizen', is_active: true, created_at: '2026-01-01' } }))
+    const qc = new QueryClient()
+    qc.setQueryData(['public'], 'kept')
+    let client!: ReturnType<typeof useQueryClient>
+    function Grab() { client = useQueryClient(); return null }
+    render(<QueryClientProvider client={qc}><AuthProvider><Grab /></AuthProvider></QueryClientProvider>)
+    expect(client.getQueryData(['public'])).toBe('kept')         // guest first load: nothing wiped
+
+    act(() => saveSession('tok', 3600))
+    act(() => client.setQueryData(['reports', 'mine'], ['private']))
+    act(() => clearSession())
+    await waitFor(() => expect(client.getQueryData(['reports', 'mine'])).toBeUndefined())  // sign-out: wiped
   })
 })

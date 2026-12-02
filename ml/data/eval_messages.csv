@@ -1,0 +1,97 @@
+text,label,scam_type,difficulty
+SBI YONO: your account is temporarily locked as PAN is not updated. Reactivate here sbi-yono-kyc.co/update,1,kyc_update,normal
+ICICI Bank Alert: Your KYC documents are outdated. Click the link to avoid service interruption: icici-kyc-help.com,1,kyc_update,normal
+Your bank account has been frozen by RBI due to incomplete KYC. Contact our executive on 7396112233,1,kyc_update,normal
+Aapka SBI account band ho jayega. KYC update karne ke liye is link par click karein: bit.ly/3kycSBI,1,kyc_update,normal
+"Dear Axis Bank user, your credit card reward points worth Rs 7,850 expire today. Redeem now at axis-rewards.in",1,kyc_update,normal
+Your account statement is ready. Sign in to view it at secure-statement-view.com/login,1,kyc_update,hard
+"Hi, I'm Priya from a recruitment agency. We have a part time online job, 30 minutes a day, earn 2000-8000 daily. Reply YES",1,fake_job,normal
+Congratulations! Your resume has been shortlisted by Flipkart. Pay Rs 1500 for interview slot booking via UPI,1,fake_job,normal
+"We are hiring for data entry from home. Weekly payout up to Rs 25,000. No experience needed. Message us on Telegram @easyjobs",1,fake_job,normal
+Good news! You can earn money by giving Google Maps reviews. Each review pays Rs 150. Contact us on WhatsApp,1,fake_job,normal
+Ghar baithe kamaye 1500 roz. Sirf mobile chahiye. Abhi join karein,1,fake_job,hard
+Your mobile number has won 2.5 crore in the Jio lucky draw 2026. To claim contact Mr. Sharma 9821345670,1,lottery_prize,normal
+"Dear winner, your number was selected in the WhatsApp international award of $500,000. Send your bank details to claim",1,lottery_prize,normal
+"You are the lucky winner of a Tata Safari in the Tata Motors anniversary contest. Pay registration Rs 12,500 to get delivery",1,lottery_prize,normal
+"I have sent Rs 3000 by mistake to your number, please return it. Accept the request I am sending now",1,upi_collect,hard
+"To get your OLX payment of Rs 8,500, scan this QR code and enter your UPI PIN",1,upi_collect,normal
+"Your refund of Rs 1,499 is ready. Approve the collect request on PhonePe to get the money in your account",1,upi_collect,normal
+"Army officer here, I want to buy your sofa listed on OLX. I will pay in advance, just accept the request on Google Pay",1,upi_collect,hard
+"Get a loan of Rs 2 lakh in 5 minutes. Only Aadhaar needed, no CIBIL check. Apply: quickcash-loans.app",1,loan_app,normal
+"Your loan is overdue. If you don't pay Rs 4,200 today we will share your morphed photos with all your contacts",1,loan_app,normal
+"Pre-approved credit line of Rs 75,000 waiting for you. Activate by paying Rs 999 processing fee",1,loan_app,normal
+"This is Mumbai Cyber Crime. A parcel with drugs was sent in your name. You are under digital arrest. Do not tell anyone, join the Skype call now",1,impersonation,normal
+"Hello, this is TRAI. Your mobile number will be blocked in 2 hours due to illegal activities. Press 9 to talk to the officer",1,impersonation,normal
+"Papa, I lost my phone, using a friend's number. Need Rs 15000 urgently for hospital fees, send to this GPay number please",1,impersonation,normal
+"Hi it's your boss. I'm in a meeting, can you buy 5 Amazon gift cards of Rs 2000 and send me the codes? Will reimburse",1,impersonation,hard
+Your electricity will be disconnected tonight because last month's bill was not updated. Immediately contact electricity officer 8240019876,1,impersonation,normal
+BSNL: your SIM KYC is suspended. Call 9038845521 within 24 hours or your number will stop working,1,impersonation,normal
+"Mom, this is my new number. Save it and message me on WhatsApp when you are free",1,impersonation,hard
+"Join our VIP stock tips group. 300% returns guaranteed in 30 days. Limited seats, register now",1,investment,normal
+"Double your money in Bitcoin in 15 days. Minimum investment Rs 5,000. Our clients earned lakhs. WhatsApp now",1,investment,normal
+Exclusive IPO allotment through our app before listing. Guaranteed profit 40%. Download from shareinvest-pro.com,1,investment,normal
+"Hello, sorry wrong number. You seem nice though, where are you from? I trade gold futures, maybe I can share some tips",1,investment,hard
+India Post: your package could not be delivered due to an incomplete address. Update within 12 hours: indiapost.in-track.cc,1,delivery,normal
+DTDC: Shipment on hold. Pay Rs 25 redelivery charge here: dtdc-redelivery.top,1,delivery,normal
+Your Amazon order is stuck. Confirm your address and pay Rs 10 to reschedule: amzn-delivery.xyz,1,delivery,normal
+Your FASTag is blacklisted. Recharge now through this link to avoid double toll: fastag-kyc.link,1,other,normal
+Free 3 months Netflix + Jio recharge for all users. Claim before the offer ends: bit.ly/freejio26,1,other,normal
+Sir your traffic challan of Rs 500 is pending. Pay online at echallan-parivahan.top to avoid a court case,1,other,normal
+Your WhatsApp will be deactivated. Verify by sending us the 6-digit code you just received,1,other,normal
+"Hello dear, I am a doctor working with the UN in Syria. I want to send you a gift worth $50,000. Pay the customs fee to receive it",1,other,normal
+"Your credit card has been charged Rs 45,999 for an iPhone. If not you, call our refund desk at 9330012345",1,other,normal
+"Your OTP for a transaction of Rs 1,250 at Amazon is 773201. Valid for 10 mins. Never share your OTP with anyone. -HDFC Bank",0,,hard
+"Dear customer, Re-KYC is due for your account. Please visit your home branch or use the official YONO app. SBI never asks for details on calls.",0,,hard
+"ICICI Bank: Rs 2,000 spent on your card at Myntra. If not done by you, call 18001080 or block the card in the iMobile app",0,,hard
+"Income tax refund of Rs 3,420 for AY 2026-27 has been credited to your bank account ending 4321",0,,hard
+Your PAN is now linked with your Aadhaar. - Income Tax Department,0,,hard
+"Your UPI PIN was changed successfully. If this was not you, call your bank immediately",0,,hard
+"Your Aadhaar was used for authentication on 30-Nov. If this was not you, call UIDAI at 1947",0,,hard
+"Don't share your PIN, OTP or password with anyone, not even bank staff. - RBI Kehta Hai",0,,hard
+Police verification for your passport is scheduled on Tuesday. Keep your original documents ready,0,,hard
+Electricity supply will be interrupted tomorrow from 10 AM to 2 PM for maintenance in your area - KSEB,0,,hard
+Your Airtel plan has expired and outgoing calls are paused. Recharge in the Airtel Thanks app,0,,hard
+Your Swiggy One membership expires today. Renew in the app to keep free deliveries,0,,hard
+Last chance! 50% off on all shoes at Bata this weekend only,0,,hard
+Congratulations! You have been selected for the next interview round at TCS. Details are in your registered email.,0,,hard
+We are hiring! Apply for the software engineer role on our careers page at infosys.com/careers,0,,hard
+You won! Our team took first prize at the hackathon,0,,hard
+"Bro can you send me 500 on GPay, will return tomorrow",0,,hard
+Scan the QR at the counter to pay for your order. Thanks for visiting!,0,,hard
+Your electricity bill for November is Rs 980. Due date 10 Dec. Pay at kseb.in or in the KSEB app,0,,normal
+Amazon: Refund of Rs 649 for your returned item has been started. It will show in 3-5 business days,0,,normal
+Cashback of Rs 25 credited to your Paytm wallet for the electricity bill payment,0,,normal
+Your parcel from Blue Dart (AWB 7012345) will be delivered today between 2 PM and 6 PM,0,,normal
+India Post: Speed post EU123456789IN delivered on 28-Nov,0,,normal
+"Hi, this is Rahul from HR. Your offer letter is attached in the email. Please sign and return it by Friday",0,,normal
+"Your loan EMI of Rs 8,450 is due on the 5th. Please keep enough balance in your account. -Bajaj Finance",0,,normal
+"Your credit card statement for November is ready. Total due Rs 12,345. Due date 18 Dec",0,,normal
+"Reminder: the society maintenance of Rs 2,500 is due by the 10th",0,,normal
+Your Ola ride receipt: Rs 214 for the trip on 30 Nov,0,,normal
+"Rs 15,000 credited to your account by NEFT from ACME TECH PVT LTD. Ref N1234",0,,normal
+"Your Google account password was changed. If this was you, no action is needed",0,,normal
+Your PNR 8812345678 status: RAC 12. Chart not prepared,0,,normal
+Netflix: your payment was successful. Your next billing date is 1 Jan,0,,normal
+Water bill paid. Receipt no 44521,0,,normal
+Thank you for your donation of Rs 500 to CRY,0,,normal
+Your mutual fund statement for November is ready in the Groww app,0,,normal
+Zomato: Your refund of Rs 312 has been processed,0,,normal
+Your car insurance renews in 15 days. Renew in the Acko app to keep your no-claim bonus,0,,normal
+Your DigiLocker document has been issued: Class X marksheet,0,,normal
+Order placed: 2 items from BigBasket arriving tomorrow 7-9 AM,0,,normal
+Your FASTag recharge of Rs 500 was successful. Balance Rs 742,0,,normal
+OTP to verify your email on LinkedIn is 551203,0,,normal
+Train 12626 has been rescheduled to depart at 11:40,0,,normal
+Your gas cylinder booking is confirmed. Delivery in 2 days - Indane,0,,normal
+"Mom, I'll be late today, having dinner with friends",0,,normal
+The class test is postponed to Monday,0,,normal
+"Doctor said the reports are normal, don't worry",0,,normal
+Get well soon! Let me know if you need anything,0,,normal
+Can you pick up milk on your way home?,0,,normal
+"Hey, the meeting link for tomorrow's standup is the same as usual",0,,normal
+Happy Diwali to you and your family!,0,,normal
+"Hi sir, the plumber will come at 11 tomorrow",0,,normal
+Results for semester 5 are published on the university website,0,,normal
+Can we move our call to 5 PM?,0,,normal
+Grandma wants to video call this evening,0,,normal
+Prize distribution for sports day is at 3 PM in the auditorium,0,,normal

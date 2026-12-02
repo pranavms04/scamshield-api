@@ -5,6 +5,8 @@ from pathlib import Path
 import joblib
 from sklearn.pipeline import Pipeline
 
+from app.services.normalize import canonical_text
+
 log = logging.getLogger(__name__)
 MODEL_PATH = Path(__file__).resolve().parents[2] / "ml" / "model.joblib"
 
@@ -15,7 +17,7 @@ class ScamClassifier:
 
     def predict_proba(self, text: str) -> float:
         """Probability (0-1) that the text is a scam."""
-        return float(self.pipeline.predict_proba([text])[0][1])
+        return float(self.pipeline.predict_proba([canonical_text(text)])[0][1])
 
     @classmethod
     def load_or_train(cls, path: Path = MODEL_PATH) -> "ScamClassifier":

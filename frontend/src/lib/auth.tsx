@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { api } from './api'
 import { clearSession, getToken, onSessionChange, saveSession } from './session'
 import type { Token, User } from './types'
@@ -25,9 +25,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     retry: false,
   })
 
-  // Wipe every cached query when the signed-in user changes
+  // Wipe the previous user's cached data when they sign out or their session ends. Only on that change:
+  // doing it on first load (no token yet) also cancelled requests that public pages had just started,
+  // leaving a guest on /accuracy stuck on "loading" forever.
+  const previousToken = useRef(token)
   useEffect(() => {
-    if (!token) qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
+    if (previousToken.current && previousToken.current !== token) {
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' })
+    }
+    previousToken.current = token
   }, [token, qc])
 
   const signIn = useCallback(async (username: string, password: string) => {

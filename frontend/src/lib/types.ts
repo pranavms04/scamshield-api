@@ -61,3 +61,22 @@ export interface Report {
   reviewed_at: string | null
   created_at: string
 }
+
+/** A measured rate with its 95% confidence range (GET /v1/model/accuracy). */
+export interface Rate { value: number | null; hits: number; n: number; ci95: [number, number] }
+
+export interface AccuracyResponse {
+  test: {
+    test_set: { messages: number; scams: number; safe: number; hard: number }
+    training_messages: number
+    scams_caught: Rate
+    scam_alert_on_scams: Rate
+    false_alarms: Rate
+    wrongly_red: Rate
+    by_difficulty: Record<'normal' | 'hard', { scams_caught: Rate; false_alarms: Rate }>
+    scams_caught_by_type: Partial<Record<ScamType, Rate>>
+    ranking_auc: { combined: number; classifier_only: number; rules_only: number }
+    limits: string[]
+  } | null
+  live: { answers: number; helpful_pct: number | null; min_answers: number }
+}

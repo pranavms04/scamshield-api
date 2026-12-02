@@ -25,6 +25,19 @@ def input_hash(req: CheckRequest) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
+def content_score(classifier_p: float, flags: list[str], similarity: float | None) -> float:
+    """Score from the message text alone. Shared by the API and ml/evaluate.py, so the reported accuracy
+    is measured on exactly the formula users get.
+
+    A close match to a confirmed scam can only RAISE the score. Without one (always the case on a new site),
+    the classifier and rules decide alone instead of losing W_SIMILAR of the scale, which used to cap
+    message-only scores at 0.8 and made "Scam alert" almost unreachable."""
+    base = (W_CLASSIFIER * classifier_p + W_RULES * min(1.0, len(flags) / 3)) / (W_CLASSIFIER + W_RULES)
+    if similarity is None:
+        return base
+    return max(base, (1 - W_SIMILAR) * base + W_SIMILAR * similarity)
+
+
 def verdict_for(score: float) -> Verdict:
     return Verdict.high_risk if score >= 0.7 else Verdict.suspicious if score >= 0.4 else Verdict.likely_safe
 
@@ -48,17 +61,15 @@ class RiskEngine:
         rep_score = max((r.reputation_score for r in reputation), default=0.0)
 
         # 3. Content signals (only if there is message text)
-        flags, clf_p, similar, content_score = [], None, [], 0.0
+        flags, clf_p, similar, text_score = [], None, [], 0.0
         if text:
             flags = rule_flags(text)
             clf_p = round(self.classifier.predict_proba(text), 3)
             similar = await find_similar(db, self.embedder.embed([text])[0])
-            rule_score = min(1.0, len(flags) / 3)
-            sim_score = similar[0].similarity if similar else 0.0
-            content_score = W_CLASSIFIER * clf_p + W_RULES * rule_score + W_SIMILAR * sim_score
+            text_score = content_score(clf_p, flags, similar[0].similarity if similar else None)
 
         # 4. A confirmed-scam number is high risk even if the message looks innocent
-        score = round(max(rep_score, content_score), 3)
+        score = round(max(rep_score, text_score), 3)
         verdict = verdict_for(score)
 
         explanation = None
