@@ -23,7 +23,7 @@ from pathlib import Path
 from sklearn.metrics import roc_auc_score
 
 from app.models.enums import Verdict
-from app.services.classifier import ScamClassifier
+from app.services.classifier import MODEL_PATH, ScamClassifier
 from app.services.risk import content_score, verdict_for
 from app.services.rules import rule_flags
 
@@ -65,7 +65,7 @@ def leakage(eval_rows: list[dict], train_rows: list[dict], threshold: float = 0.
 
 
 def evaluate(classifier: ScamClassifier | None = None, eval_path: Path = EVAL, train_path: Path = TRAIN) -> dict:
-    classifier = classifier or ScamClassifier.load_or_train()
+    classifier = classifier or ScamClassifier.load_or_train(MODEL_PATH)
     rows = read(eval_path)
     scored = []
     for r in rows:

@@ -65,6 +65,9 @@ export default function HelpPage() {
           <p><strong>What do the results mean?</strong> <span className="text-danger font-medium">Scam alert</span>: very likely a scam, don’t respond.{' '}
             <span className="text-warn font-medium">Be careful</span>: some warning signs, check with the real company first.{' '}
             <span className="text-safe font-medium">No warning signs found</span>: we didn’t spot anything, which is not a guarantee. <Link to="/accuracy">How accurate is it?</Link></p>
+          <p><strong>Where do warnings come from?</strong> Reports our team confirmed, public databases of phishing and malware links
+            (refreshed every few hours), lists from trusted sources such as police advisories, and the wording of the message itself.
+            When a warning comes from an outside list, we name it.</p>
           <p><strong>What happens after I report?</strong> Our team reviews it. If confirmed, everyone who checks that number, UPI ID or link sees a scam alert.
             You can follow your reports in <Link to="/app/reports">My reports</Link>.</p>
           <p><strong>Will the scammer see my name?</strong> No. Nobody outside our team sees who reported.</p>

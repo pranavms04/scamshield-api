@@ -6,7 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, Button, Card, InputField, PageHeader } from '../components/ui'
 import { EntityValue } from '../components/Verdict'
 import { ApiError, api, qs } from '../lib/api'
-import { ENTITY_LABEL, ENTITY_PLACEHOLDER } from '../lib/format'
+import { ENTITY_LABEL, ENTITY_PLACEHOLDER, formatDate } from '../lib/format'
 import type { EntityReputation, EntityType } from '../lib/types'
 import { usePageTitle } from '../lib/usePageTitle'
 
@@ -39,6 +39,8 @@ export default function LookupPage() {
   }
 
   const rep = lookup.data
+  const listings = rep?.listings ?? []
+  const danger = !!rep && (rep.verified_reports > 0 || listings.length > 0)
   return (
     <>
       <PageHeader
@@ -93,24 +95,47 @@ export default function LookupPage() {
         {err && err.status !== 422 && <Alert tone="danger" title="We couldn’t look this up">{err.message}</Alert>}
         {rep && (
           <Card className="animate-rise overflow-hidden">
-            <div className={clsx('flex items-start gap-4 p-5 sm:p-6', rep.verified_reports ? 'bg-danger-soft' : rep.pending_reports ? 'bg-warn-soft' : '')}>
-              <div className={clsx('mt-0.5', rep.verified_reports ? 'text-danger' : rep.pending_reports ? 'text-warn' : 'text-ink-3')}>
-                {rep.verified_reports ? <ShieldAlert className="size-6" aria-hidden /> : <ShieldQuestion className="size-6" aria-hidden />}
+            <div className={clsx('flex items-start gap-4 p-5 sm:p-6', danger ? 'bg-danger-soft' : rep.pending_reports ? 'bg-warn-soft' : '')}>
+              <div className={clsx('mt-0.5', danger ? 'text-danger' : rep.pending_reports ? 'text-warn' : 'text-ink-3')}>
+                {danger ? <ShieldAlert className="size-6" aria-hidden /> : <ShieldQuestion className="size-6" aria-hidden />}
               </div>
               <div className="min-w-0 flex-1">
                 <h2 className="text-lg font-semibold text-ink">
-                  {rep.verified_reports ? 'Scam alert: people reported this' : rep.pending_reports ? 'Reported, still being checked' : 'No reports found'}
+                  {rep.verified_reports ? 'Scam alert: people reported this'
+                    : listings.length ? 'Scam alert: listed in a scam database'
+                    : rep.pending_reports ? 'Reported, still being checked' : 'No reports found'}
                 </h2>
                 <div className="mt-2"><EntityValue type={rep.type} value={rep.value} /></div>
               </div>
             </div>
-            <dl className="grid grid-cols-2 divide-x divide-line border-t border-line text-center">
+            <dl className="grid grid-cols-3 divide-x divide-line border-t border-line text-center">
               <div className="p-4"><dt className="text-xs text-ink-3">Confirmed reports</dt><dd className="mt-1 font-mono text-lg tabular">{rep.verified_reports}</dd></div>
               <div className="p-4"><dt className="text-xs text-ink-3">Being checked</dt><dd className="mt-1 font-mono text-lg tabular">{rep.pending_reports}</dd></div>
+              <div className="p-4"><dt className="text-xs text-ink-3">Scam databases</dt><dd className="mt-1 font-mono text-lg tabular">{listings.length}</dd></div>
             </dl>
+            {listings.length > 0 && (
+              <ul className="divide-y divide-line border-t border-line">
+                {listings.map((x) => (
+                  <li key={x.source} className="flex flex-col gap-1 px-5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                    <span>
+                      <span className="font-medium text-ink">Listed by {x.source}</span>
+                      {x.threat && <span className="text-ink-2"> · {x.threat}</span>}
+                      <span className="block text-xs text-ink-3">
+                        {x.kind === 'trusted' ? 'Trusted list added by our team' : 'Public scam-link database, updated automatically'} · last seen {formatDate(x.last_seen)}
+                      </span>
+                    </span>
+                    {x.reference && (
+                      <a href={x.reference} target="_blank" rel="noreferrer noopener" className="shrink-0 font-medium text-brand underline underline-offset-2">
+                        Source
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="flex flex-col gap-3 border-t border-line bg-paper p-5 text-sm text-ink-2 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <p>
-                {rep.verified_reports > 0
+                {danger
                   ? 'Don’t pay, reply or share any code with this number, UPI ID or link. Block it.'
                   : rep.pending_reports > 0
                     ? 'Our team is still checking these reports. Be careful until then.'

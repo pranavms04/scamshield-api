@@ -6,6 +6,8 @@ from urllib.parse import urlparse
 from app.models.enums import EntityType
 
 PHONE_RE = re.compile(r"(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}")  # used on ascii_digits() text
+# International numbers must start with + or 00 in text, so amounts and order numbers aren't mistaken for them
+INTL_PHONE_RE = re.compile(r"(?<![\w+])(?:\+|00)[1-9][\d \-().]{6,20}\d")
 UPI_RE = re.compile(r"\b[\w.\-]{2,256}@[a-zA-Z]{2,64}\b", re.ASCII)  # real UPI IDs are ASCII only
 
 
@@ -25,6 +27,30 @@ def normalize_phone(raw: str) -> str | None:
     if len(digits) == 10 and digits[0] in "6789":
         return "+91" + digits
     return None
+
+
+def normalize_any_phone(raw: str) -> str | None:
+    """A phone number that someone checks or reports: any Indian number, or an international one written with
+    + or 00 (scam calls often come from abroad, e.g. +92, +84, +1). Returns E.164 (+<country><number>).
+
+    Without a + or 00 prefix we assume India, so "(763) 274-3899" is read as an Indian mobile. Account
+    phone numbers stay Indian-only (normalize_phone)."""
+    text = ascii_digits(raw).strip()
+    international = text.startswith(("+", "00"))
+    digits = re.sub(r"[^0-9]", "", text)
+    if international and digits.startswith("00"):
+        digits = digits[2:]
+    if not international:
+        if (indian := normalize_phone(text)):
+            return indian
+        if len(digits) == 11 and digits[0] == "0" and digits[1] in "23456789":   # landline with STD code: 0484 2345678
+            return "+91" + digits[1:]
+        return None
+    if digits.startswith("91"):
+        rest = digits[2:]
+        return "+91" + rest if len(rest) == 10 and rest[0] in "23456789" else None
+    # E.164: country code + number, 8 to 15 digits in all, never starting with 0
+    return "+" + digits if 8 <= len(digits) <= 15 and digits[0] != "0" else None
 
 
 def normalize_upi(raw: str) -> str | None:
@@ -49,7 +75,7 @@ def normalize_url(raw: str) -> str | None:
     return f"{host}{p.path.rstrip('/')}"
 
 
-NORMALIZERS = {EntityType.phone: normalize_phone, EntityType.upi: normalize_upi, EntityType.url: normalize_url}
+NORMALIZERS = {EntityType.phone: normalize_any_phone, EntityType.upi: normalize_upi, EntityType.url: normalize_url}
 
 
 def normalize(entity_type: EntityType, raw: str) -> str | None:
@@ -65,7 +91,11 @@ def extract_entities(text: str) -> dict[EntityType, list[str]]:
     for m in UPI_RE.findall(text_wo_urls):
         if (v := normalize_upi(m)):
             found[EntityType.upi].add(v)
-    for m in PHONE_RE.findall(ascii_digits(text_wo_urls)):
+    digits_text = ascii_digits(text_wo_urls)
+    for m in INTL_PHONE_RE.findall(digits_text):
+        if (v := normalize_any_phone(m)):
+            found[EntityType.phone].add(v)
+    for m in PHONE_RE.findall(INTL_PHONE_RE.sub(" ", digits_text)):
         if (v := normalize_phone(m)):
             found[EntityType.phone].add(v)
     return {t: sorted(v) for t, v in found.items() if v}

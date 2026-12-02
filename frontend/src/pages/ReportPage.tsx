@@ -9,7 +9,7 @@ import { Alert, Button, Card, InputField, PageHeader, TextareaField } from '../c
 import { ApiError, api } from '../lib/api'
 import { ENTITY_LABEL, ENTITY_PLACEHOLDER, SCAM_TYPE_HINT, SCAM_TYPE_LABEL } from '../lib/format'
 import type { EntityType, Report, ScamType } from '../lib/types'
-import { normalizePhone } from '../lib/validation'
+import { normalizeAnyPhone } from '../lib/validation'
 import { usePageTitle } from '../lib/usePageTitle'
 
 const TYPES: EntityType[] = ['phone', 'upi', 'url']
@@ -21,7 +21,7 @@ type Errors = Partial<Record<'entity_value' | 'scam_type' | 'description' | 'mes
 function validateEntity(type: EntityType, v: string): string | undefined {
   const s = v.trim()
   if (!s) return `Please type the ${ENTITY_LABEL[type].toLowerCase()}.`
-  if (type === 'phone' && !normalizePhone(s)) return 'Please enter a 10-digit mobile number, like 98765 43210.'
+  if (type === 'phone' && !normalizeAnyPhone(s)) return 'Please enter a phone number, like 98765 43210. For other countries, start with + (e.g. +1 912 642 9003).'
   if (type === 'upi' && !/^[\w.-]{2,256}@[a-zA-Z]{2,64}$/.test(s)) return 'Please enter a UPI ID, like name@okaxis.'
   if (type === 'url' && !/^(https?:\/\/)?[^\s/]+\.[^\s/]+/.test(s)) return 'Please enter a link, like example.com/page.'
 }

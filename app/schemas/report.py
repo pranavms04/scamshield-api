@@ -61,6 +61,15 @@ class ModerationDecision(StrictModel):
         return self
 
 
+class ListingInfo(BaseModel):
+    """An outside source that lists this number/UPI ID/link as a scam."""
+    source: str
+    kind: str = Field(description="feed (public phishing database, updated automatically) or trusted (imported by our team)")
+    threat: str | None = None
+    reference: str | None = None
+    last_seen: datetime
+
+
 class EntityReputation(BaseModel):
     type: EntityType
     value: str
@@ -69,3 +78,4 @@ class EntityReputation(BaseModel):
     pending_reports: int
     reputation_score: float = Field(ge=0, le=1, description="0 = no evidence, 1 = confirmed scam")
     top_scam_type: ScamType | None
+    listings: list[ListingInfo] = Field(default_factory=list, description="Active listings in outside scam databases")

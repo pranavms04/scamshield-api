@@ -148,7 +148,7 @@ export default function CheckPage() {
               <>
                 <p className="text-sm text-ink-2">Fill in one or more. We’ll see if other people reported it as a scam.</p>
                 <InputField label="Phone number" value={phone} onChange={(e) => setPhone(e.target.value)} mono inputMode="tel"
-                  placeholder="98765 43210" autoComplete="off" error={err?.fieldMessage('phone')} />
+                  placeholder="98765 43210 or +1 912 642 9003" autoComplete="off" error={err?.fieldMessage('phone')} />
                 <InputField label="UPI ID" value={upi} onChange={(e) => setUpi(e.target.value)} mono placeholder="name@okaxis"
                   autoCapitalize="none" autoComplete="off" spellCheck={false} error={err?.fieldMessage('upi_id')} />
                 <InputField label="Link" value={url} onChange={(e) => setUrl(e.target.value)} mono placeholder="bit.ly/abc123"

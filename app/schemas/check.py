@@ -3,7 +3,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, StrictBool, field_validator, model_validator
 
 from app.models.enums import EntityType, ScamType, Verdict
-from app.schemas.common import OptionalMobile, OptionalUpi, OptionalUrl, SafeText, StrictModel
+from app.schemas.common import OptionalPhone, OptionalUpi, OptionalUrl, SafeText, StrictModel
 from app.schemas.report import EntityReputation
 
 
@@ -11,7 +11,7 @@ class CheckRequest(StrictModel):
     message: Annotated[SafeText | None, Field(default=None, min_length=2, max_length=2000, examples=[
         "Dear customer your SBI KYC is expired. Update now at http://bit.ly/sbi-kyc or account will be blocked today"
     ])]
-    phone: Annotated[OptionalMobile, Field(examples=["+91 98765 43210"])]
+    phone: Annotated[OptionalPhone, Field(examples=["+91 98765 43210", "+1 912 642 9003"])]
     upi_id: Annotated[OptionalUpi, Field(examples=["refund.help@ybl"])]
     url: Annotated[OptionalUrl, Field(examples=["bit.ly/sbi-kyc"])]
     explain: StrictBool = Field(default=True, description="Ask the LLM for a plain-language explanation")

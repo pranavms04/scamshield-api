@@ -9,3 +9,4 @@ ml/model.joblib
 frontend/node_modules/
 frontend/dist/
 deploy/backups/
+ml/live/

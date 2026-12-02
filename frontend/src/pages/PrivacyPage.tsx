@@ -33,6 +33,9 @@ export default function PrivacyPage() {
             if confirmed, the number, UPI ID or link is marked as a scam for everyone who checks it.</p>
           <p><strong>When you check something:</strong> the result (risk score and verdict), the time, and a one-way fingerprint of what you checked. The text itself is not stored.</p>
           <p><strong>When you send feedback:</strong> what you write, your rating, and the page you were on. Guests can add an email if they want a reply.</p>
+          <p><strong>Scam lists from outside:</strong> we also use public databases of phishing and malware links, and lists from trusted
+            sources such as police advisories. These contain scam numbers, UPI IDs and links, not information about our users. If you
+            believe your number or website is listed by mistake, contact us and we’ll review it.</p>
           <p><strong>Technical data:</strong> like every website, our servers see your IP address and record requests for a limited time, to keep the service working and to block abuse
             (for example too many sign-in attempts).</p>
         </>

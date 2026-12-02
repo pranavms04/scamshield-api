@@ -195,6 +195,15 @@ def test_fuzz_delete_account(api, body):
     ok(api.get("/v1/auth/me/export", headers=api.citizen))
 
 
+@FUZZ
+@given(st.text(max_size=2000))
+def test_fuzz_feed_parsers(api, text):
+    """A broken or hostile feed file must never crash the importer."""
+    from app.services.feeds import parse_openphish, parse_urlhaus
+    for item in parse_openphish(text) + parse_urlhaus(text):
+        assert item.value
+
+
 # --- Valid random input always works end to end -------------------------------------------
 digits = st.from_regex(r"[6-9][0-9]{9}", fullmatch=True)
 scam_types = st.sampled_from(["kyc_update", "fake_job", "lottery_prize", "upi_collect", "loan_app",

@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     mail_from: str = "ScamShield <no-reply@localhost>"
     reset_token_minutes: int = 30
 
+    # Retrained model and its accuracy report (scripts/retrain.py). Mount this folder as a volume in production so
+    # a retrained model survives redeploys; when it's empty the app uses the model built into the image.
+    model_dir: str = "ml/live"
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @field_validator("database_url")

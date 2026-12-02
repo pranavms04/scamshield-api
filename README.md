@@ -100,6 +100,18 @@ ruff check .
 cd frontend && npm test
 ```
 
+## Where warnings come from
+
+1. **Reports confirmed by moderators** (community).
+2. **Public scam-link feeds**: URLhaus and OpenPhish, refreshed every 6 hours (`scripts/import_feeds.py`).
+3. **Trusted lists** a moderator imports, e.g. police advisories (`scripts/import_list.py`).
+4. **The message itself**: classifier + rules + similarity to confirmed scams.
+
+Every outside listing keeps its source and expiry, and the site names the source in the result. Numbers can be
+Indian or international (`+1 912 642 9003`). The classifier can be retrained on confirmed reports with
+`scripts/retrain.py`, which only saves a model that is at least as accurate on the held-out test set.
+See [DEPLOY.md](DEPLOY.md#scam-data-from-outside-sources).
+
 ## How accurate is it?
 
 Measured on a **held-out test set** (`ml/data/eval_messages.csv`, 96 messages the model never trains on, 25 of them

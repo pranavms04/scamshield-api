@@ -6,11 +6,13 @@ Two sources, kept separate on purpose:
 """
 import json
 from functools import lru_cache
+from pathlib import Path
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import Integer, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.db.session import get_db
 from app.models import Feedback
 from app.models.enums import FeedbackCategory
@@ -19,15 +21,18 @@ from ml.evaluate import REPORT
 router = APIRouter(prefix="/v1/model", tags=["model"])
 
 LIVE_MIN_ANSWERS = 20  # below this, a percentage would mislead more than inform
-PUBLIC_KEYS = ("test_set", "training_messages", "scams_caught", "scam_alert_on_scams", "false_alarms", "wrongly_red",
-               "by_difficulty", "scams_caught_by_type", "ranking_auc", "limits")
+PUBLIC_KEYS = ("test_set", "training_messages", "learned_from_reports", "scams_caught", "scam_alert_on_scams",
+               "false_alarms", "wrongly_red", "by_difficulty", "scams_caught_by_type", "ranking_auc", "limits")
 
 
 @lru_cache(maxsize=1)
 def _test_results() -> dict | None:
-    if not REPORT.exists():
+    # A retrained model (scripts/retrain.py) writes its own report; show the numbers for the model actually in use
+    live = Path(get_settings().model_dir) / "eval_report.json"
+    path = live if live.exists() else REPORT
+    if not path.exists():
         return None
-    data = json.loads(REPORT.read_text(encoding="utf-8"))
+    data = json.loads(path.read_text(encoding="utf-8"))
     return {k: data[k] for k in PUBLIC_KEYS if k in data}
 
 

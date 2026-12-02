@@ -27,7 +27,7 @@ export const SCAM_TYPE_HINT: Record<ScamType, string> = {
 export const ENTITY_LABEL: Record<EntityType, string> = { phone: 'Phone number', upi: 'UPI ID', url: 'Link' }
 
 export const ENTITY_PLACEHOLDER: Record<EntityType, string> = {
-  phone: '98765 43210',
+  phone: '98765 43210 or +1 912 642 9003',
   upi: 'name@okaxis',
   url: 'bit.ly/abc123',
 }

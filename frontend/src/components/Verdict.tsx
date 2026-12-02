@@ -116,11 +116,21 @@ export function EntityValue({ type, value }: { type: EntityType; value: string }
 }
 
 export function ReputationLine({ rep }: { rep: EntityReputation }) {
+  const listing = rep.listings?.[0]
   if (rep.verified_reports > 0) {
     return (
       <span className="inline-flex items-center gap-1.5 text-sm font-medium text-danger">
         <ShieldAlert className="size-4 shrink-0" aria-hidden />
         Reported as a scam by {rep.verified_reports} {rep.verified_reports > 1 ? 'people' : 'person'}
+        {listing && <span className="font-normal">, listed by {listing.source}</span>}
+      </span>
+    )
+  }
+  if (listing) {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-danger">
+        <ShieldAlert className="size-4 shrink-0" aria-hidden />
+        Listed by {listing.source}{listing.threat ? ` (${listing.threat})` : ''}
       </span>
     )
   }

@@ -15,7 +15,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from app.models.enums import Verdict
-from app.services.classifier import ScamClassifier
+from app.services.classifier import MODEL_PATH, ScamClassifier
 from app.services.risk import content_score, verdict_for
 from app.services.rules import rule_flags
 from ml.evaluate import EVAL, REPORT, evaluate
@@ -27,7 +27,7 @@ SAFE = [r["text"] for r in ROWS if r["label"] == "0"]
 
 @cache
 def classifier() -> ScamClassifier:
-    return ScamClassifier.load_or_train()
+    return ScamClassifier.load_or_train(MODEL_PATH)  # the built-in model, never a locally retrained one
 
 
 @cache

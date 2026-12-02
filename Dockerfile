@@ -27,7 +27,7 @@ COPY app ./app
 COPY ml ./ml
 COPY scripts ./scripts
 COPY --from=web /web/dist ./web
-RUN python -m ml.train && useradd --create-home appuser && chown -R appuser /app
+RUN python -m ml.train && mkdir -p /app/ml/live && useradd --create-home appuser && chown -R appuser /app
 USER appuser
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"

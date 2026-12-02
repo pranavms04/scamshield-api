@@ -13,7 +13,7 @@ from typing import Annotated
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from app.models.enums import EntityType
-from app.services.normalize import normalize
+from app.services.normalize import normalize, normalize_phone
 
 # Postgres INTEGER is 32-bit; bigger ids would raise a DB error (500) instead of a clean 404/422.
 MAX_DB_ID = 2_147_483_647
@@ -71,15 +71,25 @@ def _entity(etype: EntityType):
 
 
 _LABELS = {
-    EntityType.phone: "Indian mobile number (10 digits starting with 6-9, optional +91)",
+    EntityType.phone: "phone number (Indian, like 98765 43210, or international with +, like +1 912 642 9003)",
     EntityType.upi: "UPI ID (e.g. name@okaxis)",
     EntityType.url: "link (e.g. example.com/path)",
 }
 
 SafeText = Annotated[str, AfterValidator(no_control_chars)]
-IndianMobile = Annotated[str, Field(min_length=10, max_length=20), AfterValidator(_entity(EntityType.phone))]
-OptionalMobile = Annotated[str | None, Field(default=None, min_length=10, max_length=20),
-                           AfterValidator(_entity(EntityType.phone))]
+def _indian_mobile(value: str | None) -> str | None:
+    """Account phone numbers: Indian mobiles only (checked/reported numbers may be international)."""
+    if value is None:
+        return None
+    if (v := normalize_phone(value)) is None:
+        raise ValueError("is not a valid Indian mobile number (10 digits starting with 6-9, optional +91)")
+    return v
+
+
+IndianMobile = Annotated[str, Field(min_length=10, max_length=20), AfterValidator(_indian_mobile)]
+OptionalMobile = Annotated[str | None, Field(default=None, min_length=10, max_length=20), AfterValidator(_indian_mobile)]
+# A number someone wants checked: Indian or international
+OptionalPhone = Annotated[str | None, Field(default=None, min_length=8, max_length=25), AfterValidator(_entity(EntityType.phone))]
 OptionalUpi = Annotated[str | None, Field(default=None, min_length=5, max_length=100),
                         AfterValidator(_entity(EntityType.upi))]
 OptionalUrl = Annotated[str | None, Field(default=None, min_length=4, max_length=500),

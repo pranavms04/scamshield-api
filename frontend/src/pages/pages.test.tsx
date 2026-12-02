@@ -233,7 +233,7 @@ describe('Report a scam', () => {
 
     await user.type(screen.getByLabelText('Phone number'), '12345')
     await user.tab()
-    expect(screen.getByText(/10-digit mobile number/)).toBeInTheDocument()
+    expect(screen.getByText(/Please enter a phone number, like 98765 43210/)).toBeInTheDocument()
     await user.clear(screen.getByLabelText('Phone number'))
     await user.type(screen.getByLabelText('Phone number'), '98765 43210')
     await user.click(screen.getByLabelText(/Fake KYC or bank update/))

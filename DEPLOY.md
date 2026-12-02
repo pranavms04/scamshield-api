@@ -86,6 +86,47 @@ docker compose -f docker-compose.prod.yml --env-file .env.production exec -T db 
 docker compose -f docker-compose.prod.yml --env-file .env.production start app
 ```
 
+## Scam data from outside sources
+
+A new site has no reports yet, so ScamShield also uses data from outside:
+
+| Source | What | How it gets in | Terms |
+|---|---|---|---|
+| [URLhaus](https://urlhaus.abuse.ch) (abuse.ch) | Malware and phishing links (recent, still online) | `feeds` service, every 6 hours; **needs a free key** in `URLHAUS_AUTH_KEY` from [auth.abuse.ch](https://auth.abuse.ch/), skipped without one | Free under abuse.ch fair-use terms; commercial use may need their paid plan |
+| [OpenPhish](https://openphish.com) community feed | Phishing links | `feeds` service, every 6 hours | Free community feed; check their terms for commercial use |
+| Lists you trust (police / bank advisories) | Numbers, UPI IDs, links | `python -m scripts.import_list` | Only import lists you're allowed to reuse |
+
+Feed entries stop counting 7 days after a feed drops them (phishing links die fast). Anything listed gives a
+**Scam alert** that names the source, so people can see where a warning came from.
+
+Run a feed refresh by hand, or import a trusted list:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.production exec app python -m scripts.import_feeds
+docker compose -f docker-compose.prod.yml --env-file .env.production exec app \
+  python -m scripts.import_list /app/advisory.csv --source "Kerala Police advisory, Nov 2026" --reference https://...
+```
+
+(The CSV needs `type,value` columns, type = `phone`, `upi` or `url`; try `--dry-run` first. Copy the file in with
+`docker compose cp advisory.csv app:/app/advisory.csv`.)
+
+We deliberately **don't** scrape Truecaller, WhoCalled, Nomorobo and similar sites: their terms forbid it, and their
+data is unverified crowd opinion. A public "scam" label on an innocent person's number does real harm.
+
+### Teaching the checker from confirmed reports
+
+When moderators confirm reports that include the message text, retrain:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.production exec app python -m scripts.retrain
+docker compose -f docker-compose.prod.yml --env-file .env.production restart app
+```
+
+It only learns from **confirmed** reports, drops anything that looks like the held-out test messages, and saves the
+new model only if it is at least as accurate as the current one; otherwise nothing changes. The model is kept in
+the `models` volume, and the "How accurate is it?" page shows its numbers. You can add a labelled dataset you're
+allowed to use with `--extra-csv file.csv` (columns `text,label`, 1 = scam); the same accuracy check decides.
+
 ## Updating
 
 ```bash

@@ -30,7 +30,11 @@ export interface EntityReputation {
   pending_reports: number
   reputation_score: number
   top_scam_type: ScamType | null
+  /** Outside scam databases that list it: public phishing feeds, or trusted lists our team imported */
+  listings?: Listing[]
 }
+
+export interface Listing { source: string; kind: 'feed' | 'trusted'; threat: string | null; reference: string | null; last_seen: string }
 
 export interface SimilarScam { text: string; scam_type: ScamType; similarity: number }
 

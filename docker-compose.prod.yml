@@ -46,7 +46,26 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
       MAIL_FROM: ${MAIL_FROM:-ScamShield <no-reply@${DOMAIN}>}
+    volumes: [models:/app/ml/live]     # a retrained model (python -m scripts.retrain) survives updates
     expose: ["8000"]
+
+  # Refreshes scam links from public feeds (URLhaus, OpenPhish) every 6 hours. See app/services/feeds.py.
+  feeds:
+    image: scamshield:latest
+    restart: unless-stopped
+    depends_on:
+      app: {condition: service_started}
+    environment:
+      ENVIRONMENT: prod
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-scamshield}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-scamshield}
+      AUTO_CREATE_TABLES: "false"
+      JWT_SECRET: ${JWT_SECRET}
+      URLHAUS_AUTH_KEY: ${URLHAUS_AUTH_KEY:-}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        sleep 60
+        while true; do python -m scripts.import_feeds || echo "FEED IMPORT FAILED"; sleep 21600; done
 
   # Daily database backup to ./deploy/backups, keeping BACKUP_KEEP_DAYS days. Also copy that folder off the server:
   # a backup on the same disk doesn't survive the disk failing. Restore steps: DEPLOY.md.
@@ -87,5 +106,6 @@ services:
 
 volumes:
   pgdata:
+  models:
   caddy_data:
   caddy_config:

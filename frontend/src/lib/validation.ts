@@ -30,6 +30,24 @@ export function normalizePhone(raw: string): string | null {
   return d.length === 10 && /^[6-9]/.test(d) ? `+91${d}` : null
 }
 
+/** A number someone checks or reports: Indian, or international written with + or 00. Mirrors normalize_any_phone. */
+export function normalizeAnyPhone(raw: string): string | null {
+  const text = asciiDigits(raw).trim()
+  const international = text.startsWith('+') || text.startsWith('00')
+  let d = text.replace(/[^0-9]/g, '')
+  if (international && d.startsWith('00')) d = d.slice(2)
+  if (!international) {
+    const indian = normalizePhone(text)
+    if (indian) return indian
+    return d.length === 11 && d[0] === '0' && /[2-9]/.test(d[1]) ? `+91${d.slice(1)}` : null
+  }
+  if (d.startsWith('91')) {
+    const rest = d.slice(2)
+    return rest.length === 10 && /^[2-9]/.test(rest) ? `+91${rest}` : null
+  }
+  return d.length >= 8 && d.length <= 15 && d[0] !== '0' ? `+${d}` : null
+}
+
 export function validateName(v: string): string | undefined {
   const s = v.trim().replace(/\s+/g, ' ')
   if (!s) return 'Please enter your name.'
