@@ -55,14 +55,14 @@ export default function AccuracyPage() {
 
   return (
     <div className="min-h-dvh">
-      <header className="mx-auto flex h-16 max-w-[960px] items-center justify-between px-4 sm:px-8">
+      <header className="mx-auto flex h-16 max-w-[1080px] items-center justify-between px-4 sm:px-8">
         <Link to="/" aria-label="ScamShield home"><Logo /></Link>
         <ButtonLink to={user ? '/app' : '/'} variant="secondary" size="sm">
           <ArrowLeft className="size-4" aria-hidden /> {user ? 'Back to app' : 'Home'}
         </ButtonLink>
       </header>
 
-      <main className="mx-auto max-w-[960px] px-5 pt-6 pb-16 sm:px-8">
+      <main className="mx-auto max-w-[1080px] px-5 pt-6 pb-16 sm:px-8">
         <p className="text-xs font-semibold tracking-[0.08em] text-ink-3 uppercase">Honest numbers</p>
         <h1 className="mt-1.5 text-[28px] leading-tight font-semibold text-ink sm:text-[36px]">How accurate is ScamShield?</h1>
 

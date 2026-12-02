@@ -23,26 +23,37 @@ export default function SettingsPage() {
   if (!user) return null
   return (
     <>
-      <PageHeader title="Your account" description="Change your details or password." />
-      <div className="flex flex-col gap-6">
-        <ProfileForm user={user} />
-        <PasswordForm user={user} />
-        <DataSection />
-        <Card className="p-5 sm:p-6">
-          <h2 className="font-semibold text-ink">Account</h2>
-          <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-            <div><dt className="text-ink-3">Email</dt><dd className="mt-0.5 break-all text-ink">{user.email}</dd></div>
-            <div><dt className="text-ink-3">Member since</dt><dd className="mt-0.5 text-ink">{formatDate(user.created_at)}</dd></div>
-          </dl>
-          <p className="mt-4 text-xs text-ink-3">Email can’t be changed, since it identifies your reports.</p>
-          <div className="mt-5 border-t border-line pt-5">
-            <div className="flex flex-col gap-2 sm:flex-row">
+      <PageHeader title="Your account" description="Change your details or password, and manage your data." />
+      {/* Wide screens: the forms on the left, a summary of the account beside them (instead of an empty right half) */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
+        <div className="flex min-w-0 flex-col gap-6">
+          <ProfileForm user={user} />
+          <PasswordForm user={user} />
+          <DataSection />
+        </div>
+        <aside className="flex flex-col gap-4 xl:sticky xl:top-8">
+          <Card className="p-5 sm:p-6">
+            <div className="flex items-center gap-3">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white" aria-hidden>
+                {(user.full_name ?? user.email).split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate font-semibold text-ink">{user.full_name ?? 'Your account'}</p>
+                <p className="truncate text-sm text-ink-2">{user.email}</p>
+              </div>
+            </div>
+            <dl className="mt-4 grid gap-3 border-t border-line pt-4 text-sm">
+              <div className="flex justify-between gap-3"><dt className="text-ink-3">Member since</dt><dd className="text-ink">{formatDate(user.created_at)}</dd></div>
+              {user.phone && <div className="flex justify-between gap-3"><dt className="text-ink-3">Mobile</dt><dd className="font-mono text-ink">{prettyPhone(user.phone)}</dd></div>}
+            </dl>
+            <p className="mt-3 text-xs text-ink-3">Email can’t be changed, since it identifies your reports.</p>
+            <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
               <Button variant="secondary" icon={<MessageSquareHeart className="size-4" />} onClick={feedback.open}>Send feedback</Button>
               <Button variant="secondary" icon={<LogOut className="size-4" />} onClick={signOut}>Sign out</Button>
             </div>
-          </div>
-        </Card>
-        <div className="lg:hidden"><HelplineNote /></div>
+          </Card>
+          <div className="lg:hidden"><HelplineNote /></div>
+        </aside>
       </div>
     </>
   )

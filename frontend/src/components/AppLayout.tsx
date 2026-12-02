@@ -125,7 +125,7 @@ export function AppLayout() {
       </header>
 
       <main id="main" className="min-w-0 px-4 pt-6 pb-28 sm:px-8 lg:px-12 lg:py-10">
-        <div className="mx-auto max-w-[1080px]">
+        <div className="mx-auto max-w-[1080px] 2xl:max-w-[1240px]">
           <Outlet />
         </div>
       </main>

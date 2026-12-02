@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Flag, Search, ShieldAlert, ShieldQuestion } from 'lucide-react'
+import { Flag, Link2, PhoneMissed, Search, ShieldAlert, ShieldQuestion, Wallet } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Alert, Button, Card, InputField, PageHeader, Skeleton } from '../components/ui'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Alert, Button, Card, InputField, PageHeader } from '../components/ui'
 import { EntityValue } from '../components/Verdict'
 import { ApiError, api, qs } from '../lib/api'
 import { ENTITY_LABEL, ENTITY_PLACEHOLDER } from '../lib/format'
@@ -45,6 +45,8 @@ export default function LookupPage() {
         title="Look up a number, UPI ID or link"
         description="See if other people reported it as a scam before you call back, pay or click."
       />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start">
+      <div className="flex flex-col gap-4 lg:sticky lg:top-8">
       <Card className="p-5 sm:p-6">
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
           <div role="radiogroup" aria-label="What do you want to look up?" className="flex flex-wrap gap-2">
@@ -64,7 +66,7 @@ export default function LookupPage() {
               </button>
             ))}
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start lg:flex-col lg:items-stretch">
             <InputField
               label={ENTITY_LABEL[type]}
               className="flex-1"
@@ -79,13 +81,15 @@ export default function LookupPage() {
               inputMode={type === 'phone' ? 'tel' : type === 'url' ? 'url' : 'text'}
               error={clientError ?? err?.fieldMessage('value')}
             />
-            <Button type="submit" icon={<Search className="size-4" />} className="w-full sm:mt-[30px] sm:w-auto" loading={lookup.isFetching}>Look up</Button>
+            <Button type="submit" icon={<Search className="size-4" />} className="w-full sm:mt-[30px] sm:w-auto lg:mt-0 lg:w-full" loading={lookup.isFetching}>Look up</Button>
           </div>
         </form>
       </Card>
+      <WhenToLookUp />
+      </div>
 
-      <div className="mt-6" aria-live="polite">
-        {lookup.isFetching && !rep && <Skeleton className="h-36 w-full rounded-xl" />}
+      <div aria-live="polite">
+        {!rep && !err && <LookupPlaceholder loading={lookup.isFetching} />}
         {err && err.status !== 422 && <Alert tone="danger" title="We couldn’t look this up">{err.message}</Alert>}
         {rep && (
           <Card className="animate-rise overflow-hidden">
@@ -120,6 +124,44 @@ export default function LookupPage() {
           </Card>
         )}
       </div>
+      </div>
     </>
+  )
+}
+
+function LookupPlaceholder({ loading }: { loading: boolean }) {
+  return (
+    <div className={clsx('rounded-xl border border-dashed border-line-strong px-6 py-12 text-center', loading && 'animate-pulse')}>
+      <Search className="mx-auto size-8 text-ink-3" aria-hidden />
+      <p className="mt-3 font-semibold text-ink">{loading ? 'Looking it up…' : 'The answer will show here'}</p>
+      <ul className="mx-auto mt-4 max-w-xs space-y-1.5 text-left text-sm text-ink-2">
+        <li>· Has our team confirmed it as a scam?</li>
+        <li>· How many people reported it</li>
+        <li>· Reports still being checked</li>
+        <li>· What you should do next</li>
+      </ul>
+    </div>
+  )
+}
+
+/** Short, practical prompts: when is a lookup worth it? Fills the column under the form on wide screens. */
+function WhenToLookUp() {
+  const items = [
+    { icon: <PhoneMissed className="size-4" aria-hidden />, text: 'A missed call from a number you don’t know, before you call back' },
+    { icon: <Wallet className="size-4" aria-hidden />, text: 'Before you pay a UPI ID you got from a stranger, a seller or a “job”' },
+    { icon: <Link2 className="size-4" aria-hidden />, text: 'Before you open a link someone sent you' },
+  ]
+  return (
+    <Card className="p-5">
+      <h2 className="font-semibold text-ink">Good times to look something up</h2>
+      <ul className="mt-3 flex flex-col gap-2.5 text-[15px] text-ink-2">
+        {items.map((i) => (
+          <li key={i.text} className="flex items-start gap-2.5">
+            <span className="mt-0.5 text-brand">{i.icon}</span>{i.text}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 border-t border-line pt-3 text-sm text-ink-3">Got a whole message? <Link to="/app" className="font-medium text-brand underline underline-offset-2">Check the message</Link> instead.</p>
+    </Card>
   )
 }

@@ -60,7 +60,7 @@ export default function LandingPage() {
   const start = user ? '/app' : '/register'
   return (
     <div className="min-h-dvh">
-      <header className="mx-auto flex h-16 max-w-[1160px] items-center justify-between gap-2 px-4 sm:px-8">
+      <header className="mx-auto flex h-16 max-w-[1160px] 2xl:max-w-[1280px] items-center justify-between gap-2 px-4 sm:px-8">
         <Link to="/" aria-label="ScamShield home"><Logo /></Link>
         <nav className="flex items-center gap-1 sm:gap-2" aria-label="Main">
           <a href="#how" className="hidden h-10 items-center rounded-md px-3 text-sm text-ink-2 hover:text-ink md:flex">How it works</a>
@@ -80,7 +80,7 @@ export default function LandingPage() {
 
       <main>
         {/* Hero */}
-        <section className="mx-auto grid max-w-[1160px] gap-12 px-5 pt-8 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:items-center lg:pt-14">
+        <section className="mx-auto grid max-w-[1160px] 2xl:max-w-[1280px] gap-12 px-5 pt-8 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:items-center lg:pt-14">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3 py-1 text-sm font-medium text-brand-ink">Free scam checker for India</p>
             <h1 className="mt-5 max-w-[16ch] text-[34px] leading-[1.1] font-semibold text-ink sm:text-[46px] lg:text-[52px]">
@@ -113,7 +113,7 @@ export default function LandingPage() {
 
         {/* How it works */}
         <section id="how" className="scroll-mt-6 border-y border-line bg-surface">
-          <div className="mx-auto max-w-[1160px] px-5 py-16 sm:px-8">
+          <div className="mx-auto max-w-[1160px] 2xl:max-w-[1280px] px-5 py-16 sm:px-8">
             <h2 className="text-[26px] leading-tight font-semibold text-ink sm:text-[28px]">How it works</h2>
             <ol className="mt-10 grid gap-8 md:grid-cols-3">
               {STEPS.map((s, i) => (
@@ -131,7 +131,7 @@ export default function LandingPage() {
         </section>
 
         {/* Scam types + golden rules */}
-        <section className="mx-auto grid max-w-[1160px] gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section className="mx-auto grid max-w-[1160px] 2xl:max-w-[1280px] gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div>
             <h2 className="text-[26px] leading-tight font-semibold text-ink sm:text-[28px]">Common scams in India</h2>
             <p className="mt-3 text-ink-2">Got something like this? Check it before you reply.</p>
@@ -159,7 +159,7 @@ export default function LandingPage() {
 
         {/* FAQ */}
         <section id="faq" className="scroll-mt-6 border-t border-line">
-          <div className="mx-auto grid max-w-[1160px] gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[320px_1fr]">
+          <div className="mx-auto grid max-w-[1160px] 2xl:max-w-[1280px] gap-10 px-5 py-20 sm:px-8 lg:grid-cols-[320px_1fr]">
             <div>
               <h2 className="text-[26px] leading-tight font-semibold text-ink sm:text-[28px]">Common questions</h2>
               <p className="mt-3 text-ink-2">Remember: never share an OTP or PIN, and always call the company on its official number.</p>
@@ -179,7 +179,7 @@ export default function LandingPage() {
         </section>
 
         {/* Final call to action */}
-        <section className="mx-auto max-w-[1160px] px-5 pb-20 sm:px-8">
+        <section className="mx-auto max-w-[1160px] 2xl:max-w-[1280px] px-5 pb-20 sm:px-8">
           <div className="flex flex-col items-start gap-5 rounded-xl border border-line bg-surface p-8 shadow-card sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-xl font-semibold text-ink">Not sure about a message?</h2>
@@ -191,7 +191,7 @@ export default function LandingPage() {
       </main>
 
       <footer className="border-t border-line">
-        <div className="mx-auto grid max-w-[1160px] gap-8 px-5 py-10 sm:px-8 md:grid-cols-[1fr_380px] md:items-start">
+        <div className="mx-auto grid max-w-[1160px] 2xl:max-w-[1280px] gap-8 px-5 py-10 sm:px-8 md:grid-cols-[1fr_380px] md:items-start">
           <div>
             <Logo />
             <p className="mt-3 max-w-md text-sm text-ink-2">
