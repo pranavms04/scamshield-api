@@ -1,13 +1,18 @@
 import { useMutation } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ClipboardPaste, Flag, MessageSquareText, RotateCcw, ShieldCheck } from 'lucide-react'
+import { ClipboardPaste, MessageSquareText, RotateCcw, ShieldCheck } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { HelplineNote, TrustStrip } from '../components/brand'
+import { RecentChecks } from '../components/RecentChecks'
+import { ResultActions } from '../components/ResultActions'
+import { SlowNotice } from '../components/SlowNotice'
 import { Alert, Button, Card, InputField, PageHeader, TextareaField } from '../components/ui'
 import { HelpfulPrompt } from '../components/feedback'
 import { VerdictPanel } from '../components/Verdict'
 import { ApiError, api } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { addRecent, saveReportDraft, type CheckInput, type RecentCheck } from '../lib/recent'
 import type { CheckResponse, EntityType } from '../lib/types'
 import { usePageTitle } from '../lib/usePageTitle'
 
@@ -23,7 +28,9 @@ type Mode = 'message' | 'details'
 export default function CheckPage() {
   usePageTitle('Check a message')
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [mode, setMode] = useState<Mode>('message')
+  const [checkedInput, setCheckedInput] = useState<CheckInput>({})
   const [message, setMessage] = useState('')
   const [phone, setPhone] = useState('')
   const [upi, setUpi] = useState('')
@@ -33,7 +40,11 @@ export default function CheckPage() {
 
   const check = useMutation({
     mutationFn: (body: Record<string, unknown>) => api.post<CheckResponse>('/v1/check', body),
-    onSuccess: () => {
+    onSuccess: (result, body) => {
+      const input: CheckInput = {}
+      for (const k of ['message', 'phone', 'upi_id', 'url'] as const) if (typeof body[k] === 'string') input[k] = body[k] as string
+      setCheckedInput(input)
+      addRecent(input, result) // kept only in this browser
       // On small screens the result is below the form; bring it into view
       if (window.matchMedia('(max-width: 1023px)').matches) {
         setTimeout(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
@@ -71,12 +82,20 @@ export default function CheckPage() {
     const r = check.data
     if (!r) return
     const [type, values] = (Object.entries(r.detected_entities) as [EntityType, string[]][])[0] ?? []
-    navigate('/app/report', {
-      state: {
-        entity_type: type, entity_value: values?.[0], message_text: mode === 'message' ? message.trim() : undefined,
-        scam_type: r.explanation?.scam_type,
-      },
-    })
+    const draft = { entity_type: type, entity_value: values?.[0], message_text: checkedInput.message, scam_type: r.explanation?.scam_type }
+    if (!user) saveReportDraft(draft) // survives the sign-in detour; the report form picks it up afterwards
+    navigate('/app/report', { state: draft })
+  }
+
+  function checkAgain(r: RecentCheck) {
+    const i = r.input
+    if (i.message) {
+      setMode('message'); setMessage(i.message)
+    } else {
+      setMode('details'); setPhone(i.phone ?? ''); setUpi(i.upi_id ?? ''); setUrl(i.url ?? '')
+    }
+    setClientError(null)
+    check.mutate({ explain: true, ...i })
   }
 
   function reset() {
@@ -93,7 +112,8 @@ export default function CheckPage() {
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start">
-        <Card className="p-5 sm:p-6 lg:sticky lg:top-8">
+        <div className="flex flex-col gap-4 lg:sticky lg:top-8">
+        <Card className="p-5 sm:p-6">
           <div role="tablist" aria-label="What do you want to check?" className="mb-5 grid grid-cols-2 rounded-md bg-sunken p-1">
             {(['message', 'details'] as const).map((m) => (
               <button
@@ -159,7 +179,9 @@ export default function CheckPage() {
 
             {err && err.status !== 422 && (
               <Alert tone="danger" title={err.status === 429 ? 'Please wait a moment' : 'We couldn’t check this'}>
-                {err.message}{err.retryAfter ? ` Try again in ${err.retryAfter}s.` : ''}
+                {err.status === 429 ? 'You’ve checked a lot in the last minute.' : err.message}
+                {err.retryAfter ? ` Try again in ${err.retryAfter}s.` : ''}
+                {err.status === 429 && !user && <> Or <Link to="/login" className="font-medium text-brand underline underline-offset-2">sign in</Link> for a higher limit.</>}
               </Alert>
             )}
             {err?.formMessages.map((m) => <Alert key={m} tone="warning">{m}</Alert>)}
@@ -172,24 +194,25 @@ export default function CheckPage() {
                 <Button type="button" variant="ghost" onClick={reset} icon={<RotateCcw className="size-4" />}>Clear</Button>
               )}
             </div>
+            <SlowNotice pending={check.isPending} />
           </form>
           <TrustStrip className="mt-5 border-t border-line pt-4 text-[13px]" />
         </Card>
+        <RecentChecks onPick={checkAgain} />
+        </div>
 
         <div ref={resultRef} className="scroll-mt-20">
           {check.data ? (
             <div className="flex flex-col gap-4">
-              <VerdictPanel result={check.data} />
-              <HelpfulPrompt key={check.submittedAt} verdict={check.data.verdict} />
-              {check.data.verdict !== 'likely_safe' && (
-                <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="font-semibold text-ink">Got this? Warn other people.</p>
-                    <p className="text-sm text-ink-2">Report it. After our team confirms it, everyone who checks this number or link will see a warning.</p>
-                  </div>
-                  <Button variant="secondary" icon={<Flag className="size-4" />} onClick={reportThis} className="w-full sm:w-auto">Report it</Button>
-                </Card>
+              <VerdictPanel result={check.data}
+                actions={<ResultActions result={check.data} input={checkedInput} onReport={reportThis} />} />
+              {!user && check.data.verdict !== 'likely_safe' && (
+                <p className="px-1 text-sm text-ink-2">
+                  Reporting needs a free account, so our team can trust reports.{' '}
+                  <Link to="/register" className="font-medium text-brand underline underline-offset-2">Create one in a minute</Link>.
+                </p>
               )}
+              <HelpfulPrompt key={check.submittedAt} verdict={check.data.verdict} />
               {check.data.verdict === 'high_risk' && <HelplineNote />}
             </div>
           ) : (

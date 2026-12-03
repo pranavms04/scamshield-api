@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { AlertTriangle, Ban, CheckCircle2, Copy, Link2, Lock, MessageSquareText, Phone, PhoneCall, ShieldAlert, ShieldCheck, ShieldQuestion, Wallet, XCircle } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { ENTITY_LABEL, SCAM_TYPE_LABEL, VERDICT_LABEL, pct, prettyPhone } from '../lib/format'
+import { checkedSources, isUnknownResult } from '../lib/verdictHelpers'
 import type { CheckResponse, LinkCheck, EntityReputation, EntityType, Verdict } from '../lib/types'
 
 /* ------------------------------------------------------------------
@@ -54,10 +55,7 @@ const UNKNOWN = {
   ],
 }
 
-export function isUnknown(result: CheckResponse): boolean {
-  return result.verdict === 'likely_safe' && result.signals.classifier_probability === null
-    && !result.signals.reputation.some((r) => r.verified_reports || r.pending_reports || r.listings?.length)
-}
+export const isUnknown = isUnknownResult
 
 /** Three-part scale: Safe / Careful / Scam, matching the API's 40 and 70 cut-offs. */
 export function RiskScale({ score }: { score: number }) {
@@ -201,7 +199,11 @@ export function ReputationLine({ rep }: { rep: EntityReputation }) {
  * preview: the answer, the meter and the reasons only; for the home page example, where the full panel is
  * twice as tall as the text beside it.
  */
-export function VerdictPanel({ result, compact, preview }: { result: CheckResponse; compact?: boolean; preview?: boolean }) {
+export function VerdictPanel({ result, compact, preview, actions }: {
+  result: CheckResponse; compact?: boolean; preview?: boolean
+  /** Buttons shown right under the answer (Report it, Warn my family, Call 1930) */
+  actions?: ReactNode
+}) {
   compact = compact || preview
   const unknown = isUnknown(result)
   const tone = unknown
@@ -215,6 +217,7 @@ export function VerdictPanel({ result, compact, preview }: { result: CheckRespon
   const entities = Object.entries(result.detected_entities) as [EntityType, string[]][]
   const reps = new Map(signals.reputation.map((r) => [`${r.type}:${r.value}`, r]))
   const linkSigns = (signals.link_checks ?? []).filter((c) => c.signs.length > 0)
+  const sources = checkedSources(result)
 
   return (
     <article className={clsx('animate-rise overflow-hidden rounded-xl border bg-surface shadow-card', tone.ring)} aria-live="polite">
@@ -227,22 +230,19 @@ export function VerdictPanel({ result, compact, preview }: { result: CheckRespon
             <h2 className="mt-0.5 text-xl font-semibold text-ink sm:text-2xl">{copy.headline}</h2>
             <p className="mt-1 text-ink-2">{copy.sub}</p>
           </div>
-          {!unknown && (
-            <div className="hidden shrink-0 text-right sm:block">
-              <p className="font-mono text-4xl leading-none font-medium text-ink tabular">{pct(result.risk_score)}</p>
-              <p className="mt-1 text-xs text-ink-3">risk score</p>
-            </div>
-          )}
         </div>
       </div>
 
-      {!unknown && <div className="px-5 pt-5 sm:px-6">
-        <div className="mb-3 flex items-baseline justify-between sm:hidden">
-          <span className="text-sm text-ink-2">Risk score</span>
-          <span className="font-mono text-2xl font-medium text-ink tabular">{pct(result.risk_score)}<span className="text-sm text-ink-3"> / 100</span></span>
-        </div>
-        <RiskScale score={result.risk_score} />
-      </div>}
+      {/* The words above are the answer; the scale shows it at a glance. The number itself is in "How we checked". */}
+      {!unknown && <div className="px-5 pt-5 sm:px-6"><RiskScale score={result.risk_score} /></div>}
+
+      {actions && <div className="mx-5 mt-5 sm:mx-6">{actions}</div>}
+
+      {!preview && sources.length > 0 && (
+        <p className="mx-5 mt-4 text-xs text-ink-3 sm:mx-6">
+          <span className="font-medium text-ink-2">What we checked:</span> {sources.join(' · ')}
+        </p>
+      )}
 
       {!preview && (<>
       {/* 2. What to do */}
@@ -309,6 +309,10 @@ export function VerdictPanel({ result, compact, preview }: { result: CheckRespon
             See how we checked this
             <span className="text-lg leading-none transition-transform duration-200 group-open:rotate-45" aria-hidden>+</span>
           </summary>
+          <p className="flex items-baseline justify-between border-t border-line py-3 text-sm">
+            <span className="text-ink-2">Overall risk score</span>
+            <span className="font-mono text-ink tabular">{pct(result.risk_score)} <span className="text-ink-3">out of 100</span></span>
+          </p>
           <div className="divide-y divide-line border-t border-line">
             <ReasonRow label="Message pattern" detail="Does it read like scam messages we have seen before?" value={signals.classifier_probability} />
             <ReasonRow label="Warning signs" detail={`${signals.rule_flags.length} of 9 common scam tricks found`} value={signals.rule_flags.length} max={3} />

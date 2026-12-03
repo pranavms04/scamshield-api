@@ -48,6 +48,7 @@ async def lifespan(app: FastAPI):
         links=LinkIntel(network=s.link_checks_network, google_key=s.google_safe_browsing_key),
     )
     app.state.limiter = SlidingWindowLimiter(s.rate_limit_per_minute)
+    app.state.guest_limiter = SlidingWindowLimiter(s.guest_checks_per_minute)
     app.state.check_cache = TTLCache(s.check_cache_seconds)
     app.state.feedback_limiter = SlidingWindowLimiter(5)  # 5 feedback messages per minute per user/IP
     app.state.login_guard = LoginGuard(max_failures=5, window_seconds=900)  # per account

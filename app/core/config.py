@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 20.0
 
     rate_limit_per_minute: int = 60
+    guest_checks_per_minute: int = 10   # checks/lookups without an account, per IP
 
     # Link checks (app/services/link_intel.py): domain age + short-link expansion online; Google Safe Browsing only
     # with a key (free for non-commercial use, console.cloud.google.com -> "Safe Browsing API")

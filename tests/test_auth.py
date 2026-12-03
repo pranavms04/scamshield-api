@@ -34,5 +34,27 @@ def test_api_key_lifecycle(client):
     assert client.post("/v1/check", json={"message": "hello"}, headers=key_headers).status_code == 401
 
 
-def test_check_requires_auth(client):
-    assert client.post("/v1/check", json={"message": "hi"}).status_code == 401
+def test_guests_can_check_and_look_up_without_an_account(client):
+    r = client.post("/v1/check", json={"message": "Your KYC expired, update at bit.ly/x today"})
+    assert r.status_code == 200 and r.json()["verdict"] in ("suspicious", "high_risk")
+    look = client.get("/v1/entities/lookup", params={"type": "phone", "value": "98765 43210"})
+    assert look.status_code == 200 and look.json()["known"] is False
+
+
+def test_guests_have_a_stricter_limit(client):
+    client.app.state.guest_limiter.per_minute = 3
+    codes = [client.post("/v1/check", json={"message": f"hello there {i}"}).status_code for i in range(4)]
+    assert codes == [200, 200, 200, 429]
+    client.app.state.guest_limiter.per_minute = 10
+
+
+def test_a_bad_token_is_still_refused_not_treated_as_a_guest(client):
+    r = client.post("/v1/check", json={"message": "hi"}, headers={"Authorization": "Bearer not-a-real-token"})
+    assert r.status_code == 401
+
+
+def test_reporting_still_needs_an_account(client):
+    r = client.post("/v1/reports", json={"entity_type": "phone", "entity_value": "9876543210",
+                                         "scam_type": "other", "description": "They asked for my OTP on a call"})
+    assert r.status_code == 401
+    assert client.get("/v1/reports/mine").status_code == 401

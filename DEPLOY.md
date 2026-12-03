@@ -39,6 +39,16 @@ Signing up and connecting GitHub happen in your browser; nothing here needs a cr
 - Every push to `main` redeploys automatically.
 - Sign-in survives restarts and sleeping: people stay signed in until they press Sign out (see "Sessions" below).
 
+**Keeping the free site awake (recommended, 5 minutes).** A sleeping site makes a first-time visitor wait about a
+minute, and many will think it's broken. A free uptime monitor stops it sleeping, and tells you if the site goes down:
+1. Create a free account at [uptimerobot.com](https://uptimerobot.com) (or any uptime service).
+2. **Add New Monitor** → type **HTTP(s)** → URL `https://<your-site>.onrender.com/health` → interval **5 minutes** → save.
+3. Optional: add your email for "down" alerts.
+
+Render's free plan includes 750 hours a month, enough for one service to stay up all month (keep other free web
+services in the same workspace asleep, or they share those hours). The site also shows "Waking up the server…" if a
+request is ever slow, so people know to wait.
+
 **Turning the test into production on Render:** in `render.yaml`, change the web service's `plan: free` to a paid plan
 (e.g. `starter`) and the database's to e.g. `basic-256mb`, set up email and your domain (**Settings → Custom Domains**),
 and push. With a paid web service you get a Shell for the commands in this guide.

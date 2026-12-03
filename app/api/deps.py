@@ -92,3 +92,19 @@ async def get_client(
         raise UNAUTHORIZED
     request.app.state.limiter.hit(client.id)  # 429 if over the limit
     return client
+
+
+async def get_client_or_guest(
+    request: Request,
+    api_key: str | None = Security(api_key_header),
+    token: str | None = Depends(oauth2_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> Client:
+    """Like get_client, but someone without an account may also check (a worried person shouldn't have to sign up
+    to ask "is this a scam?"). Guests get a stricter per-IP limit (GUEST_CHECKS_PER_MINUTE). A bad or expired token is
+    still a 401, so a signed-in browser refreshes its session instead of silently becoming a guest."""
+    if api_key or token:
+        return await get_client(request, api_key, token, db)
+    client = Client(id=f"guest:{request.client.host if request.client else 'unknown'}")
+    request.app.state.guest_limiter.hit(client.id)
+    return client

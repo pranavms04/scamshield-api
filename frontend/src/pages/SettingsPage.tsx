@@ -13,6 +13,7 @@ import { useAuth } from '../lib/auth'
 import { INDIAN_STATES, formatDate, prettyPhone } from '../lib/format'
 import type { Token, User } from '../lib/types'
 import { normalizePhone, passwordOk, passwordRules, validateCity, validateName, validatePhone } from '../lib/validation'
+import { clearRecent } from '../lib/recent'
 import { clearSession, forgetDevice } from '../lib/session'
 import { usePageTitle } from '../lib/usePageTitle'
 
@@ -268,6 +269,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
     onSuccess: () => {
       clearSession()
       forgetDevice()
+      clearRecent()
       qc.clear()
       navigate('/', { replace: true })
       toast('Your account has been deleted')

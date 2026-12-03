@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { api, refreshSession } from './api'
+import { clearRecent } from './recent'
 import { clearSession, deviceRemembered, forgetDevice, getExpiry, getToken, onSessionChange, rememberDevice, saveSession } from './session'
 import type { Token, User } from './types'
 
@@ -73,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api.post('/v1/auth/logout', undefined, { auth: false }) // revokes the refresh cookie on the server
     } catch { /* offline: still sign out here */ }
     forgetDevice()
+    clearRecent() // shared phones: the next person shouldn't see what you checked
     clearSession()
     qc.clear()
   }, [qc])

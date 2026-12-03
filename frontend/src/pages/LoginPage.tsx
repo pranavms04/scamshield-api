@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AuthLayout } from '../components/AuthLayout'
+import { SlowNotice } from '../components/SlowNotice'
 import { Alert, Button, InputField, PasswordField } from '../components/ui'
 import { ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -107,6 +108,7 @@ export default function LoginPage() {
           <Link to="/forgot-password" className="text-sm font-medium text-brand underline-offset-2 hover:underline">Forgot password?</Link>
         </div>
         <Button type="submit" loading={busy} className="mt-1 w-full">{busy ? 'Signing in…' : 'Sign in'}</Button>
+        <SlowNotice pending={busy} />
       </form>
     </AuthLayout>
   )

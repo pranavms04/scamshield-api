@@ -57,7 +57,7 @@ export default function LandingPage() {
   usePageTitle(null)
   const { user } = useAuth()
   const feedback = useFeedback()
-  const start = user ? '/app' : '/register'
+  const start = '/app' // anyone can check, no account needed
   return (
     <div className="min-h-dvh">
       <header className="mx-auto flex h-16 max-w-[1160px] 2xl:max-w-[1280px] items-center justify-between gap-2 px-4 sm:px-8">
@@ -92,7 +92,7 @@ export default function LandingPage() {
             </p>
             <div className="mt-8 grid gap-3 sm:flex sm:flex-wrap">
               <ButtonLink to={start}>Check a message <ArrowRight className="size-4" aria-hidden /></ButtonLink>
-              <ButtonLink to={user ? '/app/report' : '/login'} variant="secondary">Report a scam</ButtonLink>
+              <ButtonLink to="/app/report" variant="secondary">Report a scam</ButtonLink>
             </div>
             <TrustStrip className="mt-8" />
           </div>

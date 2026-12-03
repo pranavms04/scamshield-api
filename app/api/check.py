@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import Client, get_client
+from app.api.deps import Client, get_client_or_guest
 from app.db.session import get_db
 from app.schemas.check import CheckRequest, CheckResponse
 from app.services.risk import input_hash, log_check
@@ -10,9 +10,10 @@ router = APIRouter(prefix="/v1", tags=["check"])
 
 
 @router.post("/check", response_model=CheckResponse)
-async def check(req: CheckRequest, request: Request, client: Client = Depends(get_client),
+async def check(req: CheckRequest, request: Request, client: Client = Depends(get_client_or_guest),
                 db: AsyncSession = Depends(get_db)):
-    """Score a message / phone / UPI ID / URL for scam risk. Auth: `X-API-Key` header or Bearer token."""
+    """Score a message / phone / UPI ID / URL for scam risk. Works without signing in (rate-limited per IP);
+    apps use the `X-API-Key` header, signed-in users a Bearer token."""
     state = request.app.state
     key = input_hash(req) + (":x" if req.explain else "")
     cached: CheckResponse | None = state.check_cache.get(key)

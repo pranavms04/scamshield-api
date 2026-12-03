@@ -48,6 +48,7 @@ nasty_text = st.text(max_size=300) | st.sampled_from([
 def api():
     with TestClient(app) as c:
         app.state.limiter.per_minute = 10**6           # fuzzing sends thousands of requests
+        app.state.guest_limiter.per_minute = 10**6
         app.state.feedback_limiter.per_minute = 10**6
         app.state.reset_ip_limiter.per_minute = 10**6
         app.state.reset_email_guard.max_failures = 10**6

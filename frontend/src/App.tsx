@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppLayout } from './components/AppLayout'
+import { SlowNotice } from './components/SlowNotice'
 import { Spinner } from './components/ui'
 import { useAuth } from './lib/auth'
 import AccuracyPage from './pages/AccuracyPage'
@@ -20,7 +21,12 @@ import ReportPage from './pages/ReportPage'
 import SettingsPage from './pages/SettingsPage'
 
 function FullPageLoader() {
-  return <div className="flex min-h-dvh items-center justify-center"><Spinner label="Loading your account" /></div>
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-5">
+      <Spinner label="Loading your account" />
+      <SlowNotice pending className="max-w-sm" />
+    </div>
+  )
 }
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -29,6 +35,12 @@ function RequireAuth({ children }: { children: ReactNode }) {
   if (loading) return <FullPageLoader />
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   return <>{children}</>
+}
+
+/** Wait while a remembered session is being restored, so a signed-in visitor doesn't flash the guest layout */
+function RestoreSession({ children }: { children: ReactNode }) {
+  const { loading } = useAuth()
+  return loading ? <FullPageLoader /> : <>{children}</>
 }
 
 function GuestOnly({ children }: { children: ReactNode }) {
@@ -49,12 +61,13 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
       <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
-      <Route path="/app" element={<RequireAuth><AppLayout /></RequireAuth>}>
+      {/* Checking and looking up work without an account; reporting and the account pages need sign-in */}
+      <Route path="/app" element={<RestoreSession><AppLayout /></RestoreSession>}>
         <Route index element={<CheckPage />} />
         <Route path="lookup" element={<LookupPage />} />
-        <Route path="report" element={<ReportPage />} />
-        <Route path="reports" element={<MyReportsPage />} />
-        <Route path="settings" element={<SettingsPage />} />
+        <Route path="report" element={<RequireAuth><ReportPage /></RequireAuth>} />
+        <Route path="reports" element={<RequireAuth><MyReportsPage /></RequireAuth>} />
+        <Route path="settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { Lock, Send } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { takeReportDraft } from '../lib/recent'
 import { HelplineNote } from '../components/brand'
 import { useToast } from '../components/toast'
 import { Alert, Button, Card, InputField, PageHeader, TextareaField } from '../components/ui'
@@ -28,7 +29,9 @@ function validateEntity(type: EntityType, v: string): string | undefined {
 
 export default function ReportPage() {
   usePageTitle('Report a scam')
-  const prefill = (useLocation().state as Prefill | null) ?? {}
+  // From the Check page; a guest who signed in first gets the draft saved before the sign-in detour
+  const locationState = useLocation().state as Prefill | null
+  const [prefill] = useState<Prefill>(() => locationState ?? takeReportDraft<Prefill>() ?? {})
   const navigate = useNavigate()
   const toast = useToast()
   const qc = useQueryClient()

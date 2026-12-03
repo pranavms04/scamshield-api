@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import Client, get_client, get_current_user, require_role
+from app.api.deps import Client, get_client_or_guest, get_current_user, require_role
 from app.db.session import SessionLocal, get_db
 from app.models import Entity, Report, ScamPattern, User
 from app.models.enums import EntityType, ReportStatus, Role
@@ -53,7 +53,7 @@ async def my_reports(user: User = Depends(get_current_user), db: AsyncSession = 
 
 @router.get("/entities/lookup", response_model=EntityReputation)
 async def lookup_entity(type: EntityType, value: Annotated[str, Query(min_length=3, max_length=500)], request: Request,
-                        _: Client = Depends(get_client), db: AsyncSession = Depends(get_db)):
+                        _: Client = Depends(get_client_or_guest), db: AsyncSession = Depends(get_db)):
     try:
         normalized = entity_value_for(type, no_control_chars(value.strip()))
     except ValueError as e:

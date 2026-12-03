@@ -4,6 +4,7 @@ import { Flag, Link2, PhoneMissed, Search, ShieldAlert, ShieldQuestion, Wallet }
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, Button, Card, InputField, PageHeader } from '../components/ui'
+import { SlowNotice } from '../components/SlowNotice'
 import { EntityValue, LinkSigns } from '../components/Verdict'
 import { ApiError, api, qs } from '../lib/api'
 import { ENTITY_LABEL, ENTITY_PLACEHOLDER, formatDate } from '../lib/format'
@@ -88,6 +89,7 @@ export default function LookupPage() {
             <Button type="submit" icon={<Search className="size-4" />} className="w-full sm:mt-[30px] sm:w-auto lg:mt-0 lg:w-full" loading={lookup.isFetching}>Look up</Button>
           </div>
         </form>
+        <SlowNotice pending={lookup.isFetching} className="mt-4" />
       </Card>
       <WhenToLookUp />
       </div>
