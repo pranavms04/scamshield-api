@@ -7,6 +7,7 @@ import {
 import { useLocation } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { useI18n } from '../lib/i18n'
 import type { Verdict } from '../lib/types'
 import { EMAIL_RE } from '../lib/validation'
 import { Alert, Button, InputField, TextareaField } from './ui'
@@ -195,6 +196,7 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
 
 /** Shown under a check result: one tap to say if it helped, optional note if not. */
 export function HelpfulPrompt({ verdict }: { verdict: Verdict }) {
+  const { t } = useI18n()
   const send = useSendFeedback()
   const { pathname } = useLocation()
   const [answer, setAnswer] = useState<boolean | null>(null)
@@ -215,12 +217,12 @@ export function HelpfulPrompt({ verdict }: { verdict: Verdict }) {
   return (
     <div className="rounded-xl border border-line bg-surface px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-medium text-ink">Was this result helpful?</p>
+        <p className="font-medium text-ink">{t('helpful.q')}</p>
         <div className="flex gap-2">
           <Button size="sm" variant={answer === true ? 'primary' : 'secondary'} icon={<ThumbsUp className="size-4" />}
-            loading={send.isPending && answer === true} onClick={() => { setAnswer(true); sendAnswer(true) }}>Yes</Button>
+            loading={send.isPending && answer === true} onClick={() => { setAnswer(true); sendAnswer(true) }}>{t('helpful.yes')}</Button>
           <Button size="sm" variant={answer === false ? 'primary' : 'secondary'} icon={<ThumbsDown className="size-4" />}
-            onClick={() => setAnswer(false)}>No</Button>
+            onClick={() => setAnswer(false)}>{t('helpful.no')}</Button>
         </div>
       </div>
       {answer === false && (

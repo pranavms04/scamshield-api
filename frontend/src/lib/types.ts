@@ -39,7 +39,7 @@ export interface EntityReputation {
 export interface LinkCheck {
   url: string
   score: number
-  signs: { code: string; label: string }[]
+  signs: { code: string; label: string; params?: Record<string, string | number | boolean> }[]
   expanded_to: string | null
   domain_age_days: number | null
   safe_browsing: boolean | null

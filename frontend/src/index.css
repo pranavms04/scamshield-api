@@ -81,3 +81,7 @@
 .prose-info ol { list-style: decimal; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .prose-info a { color: var(--color-brand); text-decoration: underline; text-underline-offset: 2px; }
 .prose-info strong { color: var(--color-ink); font-weight: 600; }
+
+/* Larger text (lib/textSize.ts): scales the whole page so fixed-pixel sizes grow too */
+html[data-text-size="large"] { zoom: 1.12; }
+html[data-text-size="larger"] { zoom: 1.25; }

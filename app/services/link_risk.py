@@ -138,8 +138,9 @@ HOMOGLYPHS = [("rn", "m"), ("vv", "w"), ("0", "o"), ("1", "l"), ("3", "e"), ("5"
 @dataclass(frozen=True)
 class LinkSign:
     code: str
-    label: str      # plain words shown to people
+    label: str      # plain English words; the website builds its own wording from code + params in other languages
     weight: float
+    params: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -229,7 +230,8 @@ def analyze(url: str) -> LinkAnalysis:
     disguise = next((d for doms in OFFICIAL.values() for d in sorted(doms) if domain != d and not host.endswith("." + d)
                      and (host.startswith((d + "-", d + ".")) or f".{d}-" in host or f".{d}." in host)), None)
     if disguise:
-        add(LinkSign("disguised_domain", f"Starts with “{disguise}” to look real, but the actual website is “{domain}”", 0.6))
+        add(LinkSign("disguised_domain", f"Starts with “{disguise}” to look real, but the actual website is “{domain}”", 0.6,
+                     {"disguise": disguise, "domain": domain}))
     shared = any(host == h or host.endswith("." + h) for h in SHARED_HOSTS)
     # Whole word ("amazon-refund.top", "sbi.kyc-update.in") is strong evidence. Inside a longer word
     # ("outlookindia.com", a real magazine) it's weak on its own and only counts together with other signs.
@@ -248,9 +250,11 @@ def analyze(url: str) -> LinkAnalysis:
     def _names(bs: list[str]) -> str:
         return ", ".join(dict.fromkeys(DISPLAY.get(x, x.title()) for x in bs[:2]))
     if whole and not a.is_shortener:
-        add(LinkSign("brand_impersonation", f"Uses the name {_names(whole)} but isn’t the official website", 0.6))
+        add(LinkSign("brand_impersonation", f"Uses the name {_names(whole)} but isn’t the official website", 0.6,
+                     {"brand": _names(whole)}))
     elif embedded and not a.is_shortener:
-        add(LinkSign("brand_in_name", f"Has {_names(embedded)} inside its name but isn’t the official website", 0.3))
+        add(LinkSign("brand_in_name", f"Has {_names(embedded)} inside its name but isn’t the official website", 0.3,
+                     {"brand": _names(embedded)}))
     elif not official_brands and not a.is_shortener:
         # paytrn.com -> paytm.com, hdfcbanl<->hdfcbank: one swap away from an official domain
         name = domain.split(".")[0]
@@ -258,14 +262,14 @@ def analyze(url: str) -> LinkAnalysis:
                       if (n := d.split(".")[0]) != name and len(n) >= 5
                       and (_deglyph(name) == _deglyph(n) or (len(n) >= 6 and _edit_distance(name, n, 1) == 1))), None)
         if match:
-            add(LinkSign("lookalike", f"Looks like {match} but is spelled differently", 0.6))
+            add(LinkSign("lookalike", f"Looks like {match} but is spelled differently", 0.6, {"official": match}))
 
     if not official_brands and not a.is_shortener and BANKING_WORDS.search(host):
         add(LinkSign("fake_banking", "Looks like an online-banking site, but isn’t a bank’s own website", 0.4))
 
     tld = host.rsplit(".", 1)[-1]
     if tld in RISKY_TLDS:
-        add(LinkSign("risky_tld", f"Ends in “.{tld}”, which scam sites use a lot", 0.2))
+        add(LinkSign("risky_tld", f"Ends in “.{tld}”, which scam sites use a lot", 0.2, {"tld": tld}))
     if host.count(".") >= 4:
         add(LinkSign("deep_subdomains", "Has an unusually long chain of sub-addresses", 0.2))
     if not official_brands and not a.is_shortener and SENSITIVE.search(host + path):

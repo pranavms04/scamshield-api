@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom'
 import { HelplineNote, Logo, TrustStrip } from '../components/brand'
 import { useFeedback } from '../components/feedback'
 import { SiteLinks } from '../components/InfoLayout'
+import { Preferences } from '../components/Preferences'
 import { ButtonLink } from '../components/ui'
 import { VerdictPanel } from '../components/Verdict'
 import { useAuth } from '../lib/auth'
+import { useI18n } from '../lib/i18n'
 import { SCAM_TYPE_HINT, SCAM_TYPE_LABEL } from '../lib/format'
 import type { CheckResponse, ScamType } from '../lib/types'
 import { usePageTitle } from '../lib/usePageTitle'
@@ -55,6 +57,7 @@ const FEATURED: ScamType[] = ['kyc_update', 'fake_job', 'upi_collect', 'delivery
 
 export default function LandingPage() {
   usePageTitle(null)
+  const { t } = useI18n()
   const { user } = useAuth()
   const feedback = useFeedback()
   const start = '/app' // anyone can check, no account needed
@@ -67,12 +70,13 @@ export default function LandingPage() {
           <a href="#faq" className="hidden h-10 items-center rounded-md px-3 text-sm text-ink-2 hover:text-ink md:flex">FAQ</a>
           <Link to="/accuracy" className="hidden h-10 items-center rounded-md px-3 text-sm text-ink-2 hover:text-ink md:flex">Accuracy</Link>
           <Link to="/help" className="hidden h-10 items-center rounded-md px-3 text-sm text-ink-2 hover:text-ink lg:flex">Help</Link>
+          <Preferences compact />
           {user ? (
             <ButtonLink to="/app" size="sm">Open app</ButtonLink>
           ) : (
             <>
-              <Link to="/login" className="flex h-10 items-center rounded-md px-2.5 text-sm font-medium whitespace-nowrap text-ink hover:bg-sunken">Sign in</Link>
-              <ButtonLink to="/register" size="sm"><span className="sm:hidden">Sign up</span><span className="hidden sm:inline">Create free account</span></ButtonLink>
+              <Link to="/login" className="flex h-10 items-center rounded-md px-2.5 text-sm font-medium whitespace-nowrap text-ink hover:bg-sunken">{t('nav.sign_in')}</Link>
+              <ButtonLink to="/register" size="sm"><span className="sm:hidden">Sign up</span><span className="hidden sm:inline">{t('nav.create_account')}</span></ButtonLink>
             </>
           )}
         </nav>
@@ -82,17 +86,16 @@ export default function LandingPage() {
         {/* Hero */}
         <section className="mx-auto grid max-w-[1160px] 2xl:max-w-[1280px] gap-12 px-5 pt-8 pb-20 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:items-center lg:pt-14">
           <div>
-            <p className="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3 py-1 text-sm font-medium text-brand-ink">Free scam checker for India</p>
+            <p className="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3 py-1 text-sm font-medium text-brand-ink">{t('land.badge')}</p>
             <h1 className="mt-5 max-w-[16ch] text-[34px] leading-[1.1] font-semibold text-ink sm:text-[46px] lg:text-[52px]">
-              Got a strange message? Check if it’s a scam.
+              {t('land.h1')}
             </h1>
             <p className="mt-5 max-w-[52ch] text-lg text-ink-2">
-              Paste an SMS or WhatsApp message, or type a phone number, UPI ID or link. In seconds, we tell you if it’s safe and
-              what to do next.
+              {t('land.sub')}
             </p>
             <div className="mt-8 grid gap-3 sm:flex sm:flex-wrap">
-              <ButtonLink to={start}>Check a message <ArrowRight className="size-4" aria-hidden /></ButtonLink>
-              <ButtonLink to="/app/report" variant="secondary">Report a scam</ButtonLink>
+              <ButtonLink to={start}>{t('land.cta_check')} <ArrowRight className="size-4" aria-hidden /></ButtonLink>
+              <ButtonLink to="/app/report" variant="secondary">{t('land.cta_report')}</ButtonLink>
             </div>
             <TrustStrip className="mt-8" />
           </div>

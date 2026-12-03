@@ -60,7 +60,7 @@ describe('Warn my family: links in the warning are made unclickable', () => {
 
 describe('What we checked', () => {
   it('lists every source behind the answer', () => {
-    expect(checkedSources(SCAM)).toEqual(['the message wording', 'reports from people (3)', 'scam databases (1 match)',
+    expect(checkedSources(SCAM)).toEqual(['the message wording', 'reports from people (3)', 'scam databases (1 found)',
       'warning signs in the link', 'Google Safe Browsing'])
     expect(checkedSources(UNKNOWN)).toEqual(['reports from people (none yet)', 'scam databases (no match)'])
   })
@@ -139,7 +139,7 @@ describe('Checking without an account', () => {
     await user.type(screen.getByLabelText('Paste the message'), 'hello there')
     await user.click(screen.getByRole('button', { name: 'Check now' }))
     expect(await screen.findByText(/You’ve checked a lot in the last minute/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'sign in' })).toHaveAttribute('href', '/login')
+    expect(screen.getByRole('link', { name: /sign in/i })).toHaveAttribute('href', '/login')
   })
 
   it('a safe-looking message gets no alarm buttons', async () => {

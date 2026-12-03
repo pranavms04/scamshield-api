@@ -42,6 +42,8 @@ OFFICIAL_DOMAINS = {d for doms in OFFICIAL.values() for d in doms}
 class LinkSignOut(BaseModel):
     code: str
     label: str
+    params: dict[str, str | int | bool] = Field(default_factory=dict,
+                                                description="Details for building the sentence in other languages")
 
 
 class LinkCheck(BaseModel):
@@ -201,7 +203,8 @@ class LinkIntel:
         expanded = await self.expand(url) if a.is_shortener else None
         effective = analyze(expanded) if expanded else a
         if expanded:
-            signs += [LinkSign(s.code, f"Leads to a site that {s.label[0].lower()}{s.label[1:]}", s.weight)
+            signs += [LinkSign(s.code, f"Leads to a site that {s.label[0].lower()}{s.label[1:]}", s.weight,
+                               {**s.params, "via_short_link": True})
                       for s in effective.signs if s.code != "shortener"]
 
         check_age = effective.domain and not any(effective.host == h or effective.host.endswith("." + h) for h in SHARED_HOSTS)
@@ -210,14 +213,17 @@ class LinkIntel:
             self.safe_browsing([u for u in (url, expanded) if u]),
         )
         if age is not None and age <= 30:
-            signs.append(LinkSign("new_domain", f"This website was created {age} day{'s' if age != 1 else ''} ago", 0.5))
+            signs.append(LinkSign("new_domain", f"This website was created {age} day{'s' if age != 1 else ''} ago", 0.5,
+                                  {"days": age}))
         elif age is not None and age <= 180:
             months = max(1, age // 30)
-            signs.append(LinkSign("young_domain", f"This website is only {months} month{'s' if months > 1 else ''} old", 0.2))
+            signs.append(LinkSign("young_domain", f"This website is only {months} month{'s' if months > 1 else ''} old", 0.2,
+                                  {"months": months}))
         if flagged:
             signs.append(LinkSign("safe_browsing", "Google Safe Browsing lists this site as dangerous", 0.9))
 
-        return LinkCheck(url=url, score=_combine(signs), signs=[LinkSignOut(code=s.code, label=s.label) for s in signs],
+        return LinkCheck(url=url, score=_combine(signs),
+                         signs=[LinkSignOut(code=s.code, label=s.label, params=s.params) for s in signs],
                          expanded_to=expanded, domain_age_days=age,
                          safe_browsing=None if flagged is None else bool(flagged),
                          attribution=GOOGLE_ATTRIBUTION if flagged else None)

@@ -5,6 +5,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { HelplineNote, TrustStrip } from '../components/brand'
 import { RecentChecks } from '../components/RecentChecks'
+import { ScreenshotButton } from '../components/ScreenshotButton'
 import { ResultActions } from '../components/ResultActions'
 import { SlowNotice } from '../components/SlowNotice'
 import { Alert, Button, Card, InputField, PageHeader, TextareaField } from '../components/ui'
@@ -12,6 +13,8 @@ import { HelpfulPrompt } from '../components/feedback'
 import { VerdictPanel } from '../components/Verdict'
 import { ApiError, api } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { useI18n } from '../lib/i18n'
+import { useScreenshotReader } from '../lib/ocr'
 import { addRecent, saveReportDraft, type CheckInput, type RecentCheck } from '../lib/recent'
 import type { CheckResponse, EntityType } from '../lib/types'
 import { usePageTitle } from '../lib/usePageTitle'
@@ -26,7 +29,8 @@ const EXAMPLES = [
 type Mode = 'message' | 'details'
 
 export default function CheckPage() {
-  usePageTitle('Check a message')
+  const { t } = useI18n()
+  usePageTitle(t('nav.check'))
   const navigate = useNavigate()
   const { user } = useAuth()
   const [mode, setMode] = useState<Mode>('message')
@@ -52,19 +56,20 @@ export default function CheckPage() {
     },
   })
   const err = check.error instanceof ApiError ? check.error : null
+  const shot = useScreenshotReader((text) => { setMode('message'); setMessage(text); setClientError(null); check.reset() })
 
   function submit(e: FormEvent) {
     e.preventDefault()
     setClientError(null)
     const body: Record<string, unknown> = { explain: true }
     if (mode === 'message') {
-      if (message.trim().length < 2) return setClientError('Please paste the message first.')
+      if (message.trim().length < 2) return setClientError(t('check.err_empty'))
       body.message = message.trim()
     } else {
       if (phone.trim()) body.phone = phone.trim()
       if (upi.trim()) body.upi_id = upi.trim()
       if (url.trim()) body.url = url.trim()
-      if (Object.keys(body).length === 1) return setClientError('Please fill in at least one box.')
+      if (Object.keys(body).length === 1) return setClientError(t('check.err_details'))
     }
     check.mutate(body)
   }
@@ -74,7 +79,7 @@ export default function CheckPage() {
       const text = await navigator.clipboard.readText()
       if (text) setMessage(text.slice(0, 2000))
     } catch {
-      setClientError('We couldn’t paste for you. Long-press the box and tap Paste instead.')
+      setClientError(t('check.err_paste'))
     }
   }
 
@@ -107,11 +112,11 @@ export default function CheckPage() {
   return (
     <>
       <PageHeader
-        title="Is it a scam? Check here"
-        description="Paste a message you got, or type a phone number, UPI ID or link. We’ll tell you if it’s safe."
+        title={t('check.title')}
+        description={t('check.desc')}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start">
         <div className="flex flex-col gap-4 lg:sticky lg:top-8">
         <Card className="p-5 sm:p-6">
           <div role="tablist" aria-label="What do you want to check?" className="mb-5 grid grid-cols-2 rounded-md bg-sunken p-1">
@@ -123,11 +128,11 @@ export default function CheckPage() {
                 aria-selected={mode === m}
                 onClick={() => { setMode(m); setClientError(null) }}
                 className={clsx(
-                  'h-9 rounded text-sm font-medium transition-colors duration-150 cursor-pointer',
+                  'min-h-9 rounded px-2 py-1 text-sm leading-tight font-medium transition-colors duration-150 cursor-pointer',
                   mode === m ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink',
                 )}
               >
-                {m === 'message' ? 'Message' : 'Number, UPI or link'}
+                {t(m === 'message' ? 'check.tab_message' : 'check.tab_details')}
               </button>
             ))}
           </div>
@@ -136,22 +141,27 @@ export default function CheckPage() {
             {mode === 'message' ? (
               <>
                 <TextareaField
-                  label="Paste the message"
+                  label={t('check.message_label')}
                   value={message}
-                  onChange={(e) => setMessage(e.target.value)}
+                  onChange={(e) => { setMessage(e.target.value); if (shot.state.kind === 'done') shot.reset() }}
+                  onPaste={(e) => {
+                    // A pasted screenshot: read its text instead of doing nothing
+                    const img = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith('image/'))?.getAsFile()
+                    if (img) { e.preventDefault(); void shot.read(img) }
+                  }}
                   onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
                   maxLength={2000}
                   showCount
                   rows={7}
-                  placeholder="Long-press here and tap Paste, or type the message"
+                  placeholder={t('check.message_placeholder')}
                   error={err?.fieldMessage('message') ?? (clientError && mode === 'message' ? clientError : undefined)}
                   autoFocus
                 />
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="button" variant="secondary" size="sm" icon={<ClipboardPaste className="size-4" />} onClick={pasteFromClipboard}>
-                    Paste
+                    {t('check.paste')}
                   </Button>
-                  <span className="text-sm text-ink-3">or try an example:</span>
+                  <span className="text-sm text-ink-3">{t('check.try_example')}</span>
                   {EXAMPLES.map((ex) => (
                     <button
                       key={ex.label}
@@ -163,35 +173,36 @@ export default function CheckPage() {
                     </button>
                   ))}
                 </div>
+                <ScreenshotButton reader={shot} />
               </>
             ) : (
               <>
-                <p className="text-sm text-ink-2">Fill in one or more. We’ll see if other people reported it as a scam.</p>
-                <InputField label="Phone number" value={phone} onChange={(e) => setPhone(e.target.value)} mono inputMode="tel"
+                <p className="text-sm text-ink-2">{t('check.details_hint')}</p>
+                <InputField label={t('check.phone')} value={phone} onChange={(e) => setPhone(e.target.value)} mono inputMode="tel"
                   placeholder="98765 43210 or +1 912 642 9003" autoComplete="off" error={err?.fieldMessage('phone')} />
-                <InputField label="UPI ID" value={upi} onChange={(e) => setUpi(e.target.value)} mono placeholder="name@okaxis"
+                <InputField label={t('check.upi')} value={upi} onChange={(e) => setUpi(e.target.value)} mono placeholder="name@okaxis"
                   autoCapitalize="none" autoComplete="off" spellCheck={false} error={err?.fieldMessage('upi_id')} />
-                <InputField label="Link" value={url} onChange={(e) => setUrl(e.target.value)} mono placeholder="bit.ly/abc123"
+                <InputField label={t('check.link')} value={url} onChange={(e) => setUrl(e.target.value)} mono placeholder="bit.ly/abc123"
                   inputMode="url" autoCapitalize="none" autoComplete="off" spellCheck={false} error={err?.fieldMessage('url')} />
                 {clientError && <Alert tone="warning">{clientError}</Alert>}
               </>
             )}
 
             {err && err.status !== 422 && (
-              <Alert tone="danger" title={err.status === 429 ? 'Please wait a moment' : 'We couldn’t check this'}>
-                {err.status === 429 ? 'You’ve checked a lot in the last minute.' : err.message}
-                {err.retryAfter ? ` Try again in ${err.retryAfter}s.` : ''}
-                {err.status === 429 && !user && <> Or <Link to="/login" className="font-medium text-brand underline underline-offset-2">sign in</Link> for a higher limit.</>}
+              <Alert tone="danger" title={t(err.status === 429 ? 'check.wait' : 'check.couldnt_check')}>
+                {err.status === 429 ? t('check.rate_limited') : err.message}
+                {err.retryAfter ? ` ${t('check.try_in', { s: err.retryAfter })}` : ''}
+                {err.status === 429 && !user && <> <Link to="/login" className="font-medium text-brand underline underline-offset-2">{t('check.or_sign_in')}</Link></>}
               </Alert>
             )}
             {err?.formMessages.map((m) => <Alert key={m} tone="warning">{m}</Alert>)}
 
             <div className="flex gap-2 pt-1">
               <Button type="submit" loading={check.isPending} icon={<ShieldCheck className="size-4" />} className="flex-1 sm:flex-none">
-                {check.isPending ? 'Checking…' : 'Check now'}
+                {t(check.isPending ? 'check.checking' : 'check.check_now')}
               </Button>
               {(check.data || message || phone || upi || url) && (
-                <Button type="button" variant="ghost" onClick={reset} icon={<RotateCcw className="size-4" />}>Clear</Button>
+                <Button type="button" variant="ghost" onClick={reset} icon={<RotateCcw className="size-4" />}>{t('check.clear')}</Button>
               )}
             </div>
             <SlowNotice pending={check.isPending} />
@@ -208,8 +219,8 @@ export default function CheckPage() {
                 actions={<ResultActions result={check.data} input={checkedInput} onReport={reportThis} />} />
               {!user && check.data.verdict !== 'likely_safe' && (
                 <p className="px-1 text-sm text-ink-2">
-                  Reporting needs a free account, so our team can trust reports.{' '}
-                  <Link to="/register" className="font-medium text-brand underline underline-offset-2">Create one in a minute</Link>.
+                  {t('check.report_needs_account')}{' '}
+                  <Link to="/register" className="font-medium text-brand underline underline-offset-2">{t('check.create_account_link')}</Link>.
                 </p>
               )}
               <HelpfulPrompt key={check.submittedAt} verdict={check.data.verdict} />
@@ -225,15 +236,16 @@ export default function CheckPage() {
 }
 
 function ResultPlaceholder({ loading }: { loading: boolean }) {
+  const { t } = useI18n()
   return (
     <div className={clsx('rounded-xl border border-dashed border-line-strong px-6 py-12 text-center', loading && 'animate-pulse')}>
       <MessageSquareText className="mx-auto size-8 text-ink-3" aria-hidden />
-      <p className="mt-3 font-semibold text-ink">{loading ? 'Checking…' : 'Your answer will show here'}</p>
+      <p className="mt-3 font-semibold text-ink">{t(loading ? 'check.checking' : 'check.answer_here')}</p>
       <ul className="mx-auto mt-4 max-w-xs space-y-1.5 text-left text-sm text-ink-2">
-        <li>· Is it safe, or a scam?</li>
-        <li>· Why we think so</li>
-        <li>· Did other people report it?</li>
-        <li>· What you should do next</li>
+        <li>· {t('check.point_safe')}</li>
+        <li>· {t('check.point_why')}</li>
+        <li>· {t('check.point_reported')}</li>
+        <li>· {t('check.point_next')}</li>
       </ul>
     </div>
   )

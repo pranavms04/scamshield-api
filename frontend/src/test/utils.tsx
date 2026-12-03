@@ -6,12 +6,14 @@ import { vi } from 'vitest'
 import { FeedbackProvider } from '../components/feedback'
 import { ToastProvider } from '../components/toast'
 import { AuthProvider } from '../lib/auth'
+import { I18nProvider } from '../lib/i18n'
 
 export function renderApp(ui: ReactElement, { route = '/' } = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   // StrictMode like the real app (main.tsx): it runs effects twice, which catches effects that undo themselves
   return render(
     <StrictMode>
+    <I18nProvider>
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[route]}>
         <AuthProvider>
@@ -21,6 +23,7 @@ export function renderApp(ui: ReactElement, { route = '/' } = {}) {
         </AuthProvider>
       </MemoryRouter>
     </QueryClientProvider>
+    </I18nProvider>
     </StrictMode>,
   )
 }

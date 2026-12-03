@@ -14,6 +14,8 @@ import { FeedbackProvider } from './components/feedback'
 import { ToastProvider } from './components/toast'
 import { ApiError } from './lib/api'
 import { AuthProvider } from './lib/auth'
+import { I18nProvider } from './lib/i18n'
+import { applyTextSize } from './lib/textSize'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -26,8 +28,11 @@ const queryClient = new QueryClient({
   },
 })
 
+applyTextSize() // before the first paint, so larger text doesn't flicker in
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <I18nProvider>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <AuthProvider>
@@ -39,5 +44,6 @@ createRoot(document.getElementById('root')!).render(
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
+    </I18nProvider>
   </StrictMode>,
 )
