@@ -183,6 +183,7 @@ export const en = {
   'read.aloud': 'Read aloud',
   'read.stop': 'Stop reading',
   'read.no_voice': 'This phone has no voice for this language, so we read it in English.',
+  'read.add_voice': 'To hear it in your language, add its voice: on Android, Settings › Text-to-speech › Google › Install voice data; on iPhone, Settings › Accessibility › Spoken Content › Voices. Then reopen this page.',
 
   // Recent checks
   'recent.title': 'Recent checks on this device',

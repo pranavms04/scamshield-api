@@ -170,6 +170,7 @@ export const hi: Partial<Messages> = {
   'read.aloud': 'पढ़कर सुनाएँ',
   'read.stop': 'सुनाना बंद करें',
   'read.no_voice': 'इस फ़ोन में इस भाषा की आवाज़ नहीं है, इसलिए हम अंग्रेज़ी में पढ़ रहे हैं।',
+  'read.add_voice': 'अपनी भाषा में सुनने के लिए उसकी आवाज़ जोड़ें: Android में Settings › Text-to-speech › Google › Install voice data; iPhone में Settings › Accessibility › Spoken Content › Voices. फिर यह पेज दोबारा खोलें।',
 
   'recent.title': 'इस डिवाइस पर हाल की जाँचें',
   'recent.clear': 'साफ़ करें',

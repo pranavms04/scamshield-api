@@ -170,6 +170,7 @@ export const te: Partial<Messages> = {
   'read.aloud': 'బిగ్గరగా చదవండి',
   'read.stop': 'చదవడం ఆపండి',
   'read.no_voice': 'ఈ ఫోన్‌లో ఈ భాష గొంతు లేదు, అందుకే ఇంగ్లీష్‌లో చదువుతున్నాం.',
+  'read.add_voice': 'మీ భాషలో వినడానికి దాని గొంతును జోడించండి: Androidలో Settings › Text-to-speech › Google › Install voice data; iPhoneలో Settings › Accessibility › Spoken Content › Voices. తర్వాత ఈ పేజీని మళ్లీ తెరవండి.',
 
   'recent.title': 'ఈ పరికరంలో ఇటీవలి చెక్‌లు',
   'recent.clear': 'తుడిచివేయండి',

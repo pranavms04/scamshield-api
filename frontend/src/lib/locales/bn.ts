@@ -170,6 +170,7 @@ export const bn: Partial<Messages> = {
   'read.aloud': 'জোরে পড়ে শোনান',
   'read.stop': 'পড়া বন্ধ করুন',
   'read.no_voice': 'এই ফোনে এই ভাষার কণ্ঠ নেই, তাই ইংরেজিতে পড়ছি।',
+  'read.add_voice': 'নিজের ভাষায় শুনতে তার কণ্ঠ যোগ করুন: Android-এ Settings › Text-to-speech › Google › Install voice data; iPhone-এ Settings › Accessibility › Spoken Content › Voices. তারপর এই পেজটি আবার খুলুন।',
 
   'recent.title': 'এই ডিভাইসে সাম্প্রতিক যাচাই',
   'recent.clear': 'মুছুন',

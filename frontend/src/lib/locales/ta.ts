@@ -170,6 +170,7 @@ export const ta: Partial<Messages> = {
   'read.aloud': 'சத்தமாகப் படி',
   'read.stop': 'படிப்பதை நிறுத்து',
   'read.no_voice': 'இந்த போனில் இந்த மொழியின் குரல் இல்லை, அதனால் ஆங்கிலத்தில் படிக்கிறோம்.',
+  'read.add_voice': 'உங்கள் மொழியில் கேட்க அதன் குரலைச் சேர்க்கவும்: Android-இல் Settings › Text-to-speech › Google › Install voice data; iPhone-இல் Settings › Accessibility › Spoken Content › Voices. பிறகு இந்தப் பக்கத்தை மீண்டும் திறக்கவும்.',
 
   'recent.title': 'இந்தச் சாதனத்தில் சமீபத்திய சரிபார்ப்புகள்',
   'recent.clear': 'அழி',

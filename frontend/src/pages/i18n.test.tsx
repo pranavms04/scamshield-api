@@ -134,7 +134,7 @@ describe('Read aloud', () => {
     const user = userEvent.setup()
     render(<I18nProvider><VerdictPanel result={SCAM} compact /></I18nProvider>)
     await user.click(screen.getByRole('button', { name: hi['read.aloud'] }))
-    expect(spoken).toHaveLength(1)
+    await waitFor(() => expect(spoken).toHaveLength(1))
     expect(spoken[0].lang).toBe('hi-IN')
     expect(spoken[0].text).toContain(hi['verdict.headline.high_risk']!.replace(/।$/, ''))
     expect(spoken[0].text).toContain(hi['step.call_1930']!)
@@ -147,9 +147,29 @@ describe('Read aloud', () => {
     const user = userEvent.setup()
     render(<I18nProvider><VerdictPanel result={SCAM} compact /></I18nProvider>)
     await user.click(screen.getByRole('button', { name: ml['read.aloud'] }))
+    await waitFor(() => expect(spoken).toHaveLength(1))
     expect(spoken[0].lang).toBe('en-IN')
     expect(spoken[0].text).toContain('This is very likely a scam')
-    expect(screen.getByText(ml['read.no_voice']!)).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(ml['read.no_voice']!))).toHaveTextContent('Spoken Content')
+  })
+
+  it('waits for voices that load late, then uses the right one', async () => {
+    fakeSpeech([])
+    const late = [{ lang: 'ta-IN', name: 'ta' }]
+    const listeners: (() => void)[] = []
+    Object.assign(window.speechSynthesis, {
+      addEventListener: (_: string, f: () => void) => listeners.push(f), removeEventListener: () => {},
+    })
+    localStorage.setItem('scamshield.lang', 'ta')
+    const user = userEvent.setup()
+    render(<I18nProvider><VerdictPanel result={SCAM} compact /></I18nProvider>)
+    await user.click(screen.getByRole('button', { name: ta['read.aloud'] }))
+    ;(window.speechSynthesis as unknown as { getVoices: () => unknown[] }).getVoices = () => late
+    listeners.forEach((f) => f())
+    await waitFor(() => expect(spoken).toHaveLength(1))
+    expect(spoken[0].lang).toBe('ta-IN')
+    expect((spoken[0].voice as { lang: string }).lang).toBe('ta-IN')
+    expect(screen.queryByText(new RegExp(ta['read.no_voice']!))).not.toBeInTheDocument()
   })
 
   it('is hidden when the browser can’t speak', () => {
