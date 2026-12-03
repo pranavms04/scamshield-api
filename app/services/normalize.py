@@ -15,7 +15,17 @@ def ascii_digits(text: str) -> str:
     """Turn digits from any script (९८७६, ৯৮৭৬, ...) into 0-9, so a number typed on a Hindi or Bengali
     keyboard matches the same number typed in English. Python's \\d would otherwise accept them as-is."""
     return "".join(str(unicodedata.decimal(c)) if c.isdecimal() and not c.isascii() else c for c in text)
-URL_RE = re.compile(r"\b(?:https?://|www\.)[^\s<>\"']+|\b[a-z0-9-]+\.(?:ly|in|com|xyz|top|link|io|co)/[^\s]*", re.I)
+# Links in a message: with http(s):// or www., or bare domains on common endings ("sbi-kyc.top", "bit.ly/x",
+# "evil.pages.dev/login"). Not next to "@" (that's an email or UPI ID like refund.help@ybl), and never "Rs.500" or
+# "e.g." (not real endings).
+# Quotes, brackets and closing punctuation are not part of a link (found when a JSON response was pasted in).
+_TLDS = ("com|in|co|net|org|io|app|dev|xyz|top|link|live|shop|online|site|click|vip|me|ly|gl|gd|cc|tk|ml|ga|cf|gq|"
+         "buzz|icu|cfd|sbs|page|store|support|help|club|cyou|rest|monster|bond|lol|work|biz|us|uk|tv|to|lk|asia")
+URL_RE = re.compile(
+    r"\b(?:https?://|www\.)[^\s<>\"'`]+"
+    rf"|(?<![@\w.-])(?:[a-z0-9-]+\.)+(?:{_TLDS})(?![a-z0-9@-])(?!\.\w)(?:[/?#][^\s<>\"'`]*)?",
+    re.I)
+TRAILING_JUNK = ".,;:!?)]}>'\"`"
 
 
 def normalize_phone(raw: str) -> str | None:
@@ -59,7 +69,7 @@ def normalize_upi(raw: str) -> str | None:
 
 
 def normalize_url(raw: str) -> str | None:
-    raw = raw.strip().rstrip(".,)")
+    raw = raw.strip().rstrip(TRAILING_JUNK)
     if not raw.lower().startswith(("http://", "https://")):
         raw = "http://" + raw
     try:
