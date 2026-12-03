@@ -23,6 +23,9 @@ KEYWORD_TO_TYPE = [
     ("part time", ScamType.fake_job), ("lottery", ScamType.lottery_prize), ("won", ScamType.lottery_prize),
     ("upi pin", ScamType.upi_collect), ("loan", ScamType.loan_app), ("invest", ScamType.investment),
     ("courier", ScamType.delivery), ("parcel", ScamType.delivery), ("police", ScamType.impersonation),
+    # From link warning signs: a fake online-banking page is a bank/KYC scam; other brand fakes are impersonation
+    ("online-banking", ScamType.kyc_update), ("netbanking", ScamType.kyc_update), ("bank", ScamType.kyc_update),
+    ("isn’t the official website", ScamType.impersonation), ("spelled differently", ScamType.impersonation),
 ]
 
 

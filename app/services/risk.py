@@ -85,7 +85,13 @@ class RiskEngine:
 
         explanation = None
         if req.explain and (text or score >= 0.4):
-            explanation = await self.explainer.explain(text or str(entities), flags, score)
+            # The link's own warning signs are reasons too ("Uses the name ICICI but isn't the official website"),
+            # so they go into the red flags and help pick the scam type
+            link_labels = list(dict.fromkeys(sg.label for lc in link_checks for sg in lc.signs))
+            # The generic "log in, verify, update KYC" sign mentions KYC; don't let it decide the scam type
+            typing_labels = [sg.label for lc in link_checks for sg in lc.signs if sg.code != "sensitive_words"]
+            basis = " ".join([text or " ".join(v for vals in entities.values() for v in vals), *typing_labels])
+            explanation = await self.explainer.explain(basis, flags + link_labels, score)
 
         return CheckResponse(
             risk_score=score, verdict=verdict, detected_entities=entities,

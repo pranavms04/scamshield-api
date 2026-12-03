@@ -218,3 +218,27 @@ def test_short_link_hiding_a_listed_site_counts_as_listed(client, monkeypatch):
     r = client.post("/v1/check", headers=h, json={"url": "bit.ly/hidden"}).json()
     assert r["verdict"] == "high_risk"
     assert any(rep["value"] == "plain-looking.example/pay" and rep["listings"] for rep in r["signals"]["reputation"])
+
+
+def test_explanation_uses_link_signs_and_picks_the_right_scam_type(client):
+    h = register_and_login(client)
+    bank = client.post("/v1/check", headers=h, json={"url": "bob-netbanking-secure.xyz/verify"}).json()
+    assert bank["verdict"] == "high_risk"
+    assert bank["explanation"]["scam_type"] == "kyc_update"
+    assert "Uses the name Bank of Baroda but isn’t the official website" in bank["explanation"]["red_flags"]
+    shop = client.post("/v1/check", headers=h, json={"url": "amazon-refund.xyz"}).json()
+    assert shop["explanation"]["scam_type"] == "impersonation"
+
+
+@pytest.mark.parametrize("url", ["bob-vila.com", "axis-design.com", "apple-pie-recipes.com", "amazon-river-tours.com",
+                                 "bankofbaroda.in/personal-banking", "netbanking.kotak.com", "bankbazaar.com",
+                                 "unionbankofindia.co.in", "yesbank.in/personal-banking", "ibanking.bobibanking.com"])
+def test_everyday_words_and_real_banks_are_not_flagged(url):
+    assert analyze(url).score < 0.4, [s.code for s in analyze(url).signs]
+
+
+@pytest.mark.parametrize("url", ["apple.com-fmi.app", "paypal.com.secure-check.xyz/login", "amazon-clone-nnzm.vercel.app",
+                                 "bob-netbanking-secure.xyz/verify", "boi-kyc-update.in/login", "uco-bank-verify.top",
+                                 "yesbank-netbanking.co/login", "secure-onlinebanking-in.com", "idbi-rewards.xyz"])
+def test_fake_indian_bank_sites_are_flagged(url):
+    assert analyze(url).score >= 0.4

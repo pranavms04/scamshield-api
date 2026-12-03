@@ -54,6 +54,22 @@ OFFICIAL: dict[str, set[str]] = {
     "netflix": {"netflix.com"},
     "whatsapp": {"whatsapp.com", "wa.me"},
     "lic": {"licindia.in"},
+    # More Indian banks, including the short names scammers use ("bob-netbanking-secure.xyz")
+    "bob": {"bankofbaroda.in", "bankofbaroda.bank.in", "bobibanking.com", "bobcard.co.in"},
+    "boi": {"bankofindia.co.in", "boi.bank.in"},
+    "bankofindia": {"bankofindia.co.in", "boi.bank.in"},
+    "unionbank": {"unionbankofindia.co.in", "union.bank.in"},
+    "idbi": {"idbibank.in", "idbi.bank.in"},
+    "yesbank": {"yesbank.in", "yes.bank.in"},
+    "indusind": {"indusind.com", "indusind.bank.in"},
+    "federalbank": {"federalbank.co.in", "federal.bank.in"},
+    "uco": {"ucobank.com", "uco.bank.in"},
+    "ucobank": {"ucobank.com", "uco.bank.in"},
+    "iob": {"iob.in", "iob.bank.in"},
+    "centralbank": {"centralbankofindia.co.in"},
+    "idfc": {"idfcfirstbank.com", "idfcfirst.bank.in"},
+    "rbl": {"rblbank.com", "rbl.bank.in"},
+    "aubank": {"aubank.in"},
     # Global brands phished worldwide (people in India use them too)
     "paypal": {"paypal.com"},
     "microsoft": {"microsoft.com", "live.com", "microsoftonline.com", "office.com"},
@@ -76,7 +92,16 @@ OFFICIAL: dict[str, set[str]] = {
     "gmail": {"google.com", "gmail.com"},
 }
 # Words that would match normal words inside unrelated domains if searched as plain substrings; matched as whole labels
-SHORT_BRANDS = {"sbi", "lic", "pnb", "rbi", "jio", "axis", "dtdc", "bhim", "gpay", "npci", "dhl", "usps", "apple"}
+SHORT_BRANDS = {"sbi", "lic", "pnb", "rbi", "jio", "axis", "dtdc", "bhim", "gpay", "npci", "dhl", "usps", "apple",
+                "bob", "boi", "uco", "iob", "idbi", "idfc", "rbl"}
+# Brand names that are also everyday words or names ("bob-vila.com", "axis-design.com", "apple-pie-recipes.com",
+# "amazon-river-tours.com"). They only count as impersonation when the address also talks about banking or accounts.
+AMBIGUOUS_BRANDS = {"bob", "boi", "uco", "iob", "rbl", "axis", "lic", "apple", "amazon", "outlook", "telegram", "steam"}
+ACCOUNT_CONTEXT = re.compile(r"(bank|banking|kyc|login|signin|verify|secure|update|upi|pay|refund|reward|card|otp|"
+                             r"account|wallet|support|help|care|customer|offer|claim|bonus|prize|loan)", re.I)
+# Online banking always lives on the bank's own domain; these words on any other site are a strong sign
+BANKING_WORDS = re.compile(r"(net|online|internet|mobile|e|retail|corporate)[-_.]?banking|bankingsecure|secure[-_.]?bank",
+                           re.I)
 
 # How brand names are written for people (default: Title case)
 DISPLAY = {
@@ -86,6 +111,10 @@ DISPLAY = {
     "bankofbaroda": "Bank of Baroda", "incometax": "Income Tax", "steamcommunity": "Steam", "steampowered": "Steam",
     "office365": "Office 365", "icloud": "iCloud", "metamask": "MetaMask", "docusign": "DocuSign", "whatsapp": "WhatsApp",
     "bluedart": "Blue Dart", "paytm": "Paytm", "aadhaar": "Aadhaar", "parivahan": "Parivahan",
+    "bob": "Bank of Baroda", "boi": "Bank of India", "bankofindia": "Bank of India", "unionbank": "Union Bank",
+    "idbi": "IDBI", "yesbank": "Yes Bank", "indusind": "IndusInd", "federalbank": "Federal Bank", "uco": "UCO Bank",
+    "ucobank": "UCO Bank", "iob": "Indian Overseas Bank", "centralbank": "Central Bank of India", "idfc": "IDFC First",
+    "rbl": "RBL Bank", "aubank": "AU Bank", "axis": "Axis Bank", "kotak": "Kotak", "canara": "Canara Bank",
 }
 
 SHORTENERS = {
@@ -196,13 +225,23 @@ def analyze(url: str) -> LinkAnalysis:
         add(LinkSign("shortener", "A short link that hides where it really goes", 0.25))
 
     official_brands = _official_for(host, domain)
+    # "apple.com-fmi.app", "paypal.com.secure-check.xyz": a real company's address at the START of a different site
+    disguise = next((d for doms in OFFICIAL.values() for d in sorted(doms) if domain != d and not host.endswith("." + d)
+                     and (host.startswith((d + "-", d + ".")) or f".{d}-" in host or f".{d}." in host)), None)
+    if disguise:
+        add(LinkSign("disguised_domain", f"Starts with “{disguise}” to look real, but the actual website is “{domain}”", 0.6))
     shared = any(host == h or host.endswith("." + h) for h in SHARED_HOSTS)
     # Whole word ("amazon-refund.top", "sbi.kyc-update.in") is strong evidence. Inside a longer word
     # ("outlookindia.com", a real magazine) it's weak on its own and only counts together with other signs.
     tokens = set(re.split(r"[.\-_0-9]+", host))
     squashed = re.sub(r"[.\-_0-9]", "", host)
-    whole = sorted(b for b in OFFICIAL if b not in official_brands and b in tokens)
+    shared = any(host == h or host.endswith("." + h) for h in SHARED_HOSTS)
+    # A big brand's name on a free website builder is suspicious in itself ("amazon-clone-x.vercel.app")
+    has_context = shared or bool(ACCOUNT_CONTEXT.search(host + path))
+    whole = sorted(b for b in OFFICIAL if b not in official_brands and b in tokens
+                   and (b not in AMBIGUOUS_BRANDS or has_context))
     embedded = sorted(b for b in OFFICIAL if b not in official_brands and b not in SHORT_BRANDS
+                      and (b not in AMBIGUOUS_BRANDS or has_context)
                       and b not in whole and b in squashed)
     impersonated = whole or embedded
 
@@ -220,6 +259,9 @@ def analyze(url: str) -> LinkAnalysis:
                       and (_deglyph(name) == _deglyph(n) or (len(n) >= 6 and _edit_distance(name, n, 1) == 1))), None)
         if match:
             add(LinkSign("lookalike", f"Looks like {match} but is spelled differently", 0.6))
+
+    if not official_brands and not a.is_shortener and BANKING_WORDS.search(host):
+        add(LinkSign("fake_banking", "Looks like an online-banking site, but isn’t a bank’s own website", 0.4))
 
     tld = host.rsplit(".", 1)[-1]
     if tld in RISKY_TLDS:
