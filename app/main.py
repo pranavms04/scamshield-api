@@ -8,7 +8,8 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
@@ -28,6 +29,7 @@ from app.services.login_guard import LoginGuard
 from app.services.mailer import build_mailer
 from app.services.ratelimit import SlidingWindowLimiter
 from app.services.risk import RiskEngine
+from app.services.web_seo import WebSeo
 
 log = logging.getLogger("scamshield")
 
@@ -84,6 +86,8 @@ app = FastAPI(
     docs_url="/docs" if get_settings().docs_enabled else None,
     redoc_url=None,
 )
+# Compress text (the app's script is ~640 KB raw, ~175 KB compressed): faster first load on slow mobile networks
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins, allow_methods=["*"], allow_headers=["*"])
 
 SECURITY_HEADERS = {
@@ -102,6 +106,12 @@ async def request_logging(request: Request, call_next):
     response.headers["X-Request-ID"] = request_id
     for k, v in SECURITY_HEADERS.items():
         response.headers.setdefault(k, v)
+    # Behind Render's HTTPS proxy: tell browsers to always use HTTPS
+    if request.headers.get("x-forwarded-proto") == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    # Built files have a content hash in their name, so they can be cached for a year
+    if request.url.path.startswith("/assets/") and response.status_code == 200:
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     log.info("request", extra={"extra_fields": {
         "request_id": request_id, "method": request.method, "path": request.url.path,
         "status": response.status_code, "ms": round((time.perf_counter() - started) * 1000, 1)}})
@@ -144,12 +154,33 @@ API_PREFIXES = ("v1/", "health", "docs", "openapi.json")
 if (WEB_DIST / "index.html").is_file():
     app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
 
+    seo = WebSeo(WEB_DIST, get_settings().public_url) if (WEB_DIST / "seo.json").is_file() else None
+
+    if seo:
+        @app.api_route("/robots.txt", methods=["GET", "HEAD"], include_in_schema=False)
+        async def robots_txt():
+            return PlainTextResponse(seo.robots_txt(), headers={"Cache-Control": "public, max-age=3600"})
+
+        @app.api_route("/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)
+        async def sitemap_xml():
+            return Response(seo.sitemap_xml(), media_type="application/xml",
+                            headers={"Cache-Control": "public, max-age=3600"})
+
+        @app.api_route("/llms.txt", methods=["GET", "HEAD"], include_in_schema=False)
+        async def llms_txt():
+            return PlainTextResponse(seo.llms_txt(), media_type="text/markdown; charset=utf-8",
+                                     headers={"Cache-Control": "public, max-age=3600"})
+
     @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     async def web_app(path: str):
         if path.startswith(API_PREFIXES):
             raise HTTPException(404, "Not found")
         file = (WEB_DIST / path).resolve()
-        if path and file.is_file() and file.is_relative_to(WEB_DIST.resolve()):
-            return FileResponse(file)  # favicon.svg, robots.txt, ...
-        # Any other path is a page of the single-page app (/app/report, /login, ...)
+        if path and path != "index.html" and file.is_file() and file.is_relative_to(WEB_DIST.resolve()):
+            return FileResponse(file)  # favicon.svg, og-image.png, ...
+        # Any other path is a page of the single-page app: its own title, description and preview tags,
+        # and a real 404 for unknown pages (the app still shows its friendly "not found" page)
+        if seo:
+            html, status = seo.page(path)
+            return HTMLResponse(html, status_code=status, headers={"Cache-Control": "no-cache"})
         return FileResponse(WEB_DIST / "index.html", headers={"Cache-Control": "no-cache"})

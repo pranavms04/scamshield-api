@@ -1,0 +1,59 @@
+{
+  "site": {
+    "name": "ScamShield",
+    "tagline": "Free scam checker for India",
+    "image": "/og-image.png"
+  },
+  "pages": {
+    "/": {
+      "title": "ScamShield: Free Scam Checker for SMS, WhatsApp, UPI IDs and Links in India",
+      "description": "Got a strange SMS or WhatsApp message? Paste it, or type a phone number, UPI ID or link, and ScamShield tells you in seconds if it's a scam and what to do next. Free, private, in 7 Indian languages.",
+      "h1": "Got a strange message? Check if it's a scam.",
+      "intro": "Paste an SMS or WhatsApp message, or type a phone number, UPI ID or link. In seconds, ScamShield tells you if it's safe and what to do next. Free to use, your messages stay private, and we never ask for your OTP or PIN.",
+      "sitemap": { "priority": "1.0", "changefreq": "weekly" }
+    },
+    "/app": {
+      "title": "Check a Message for Scams (Free) · ScamShield",
+      "description": "Paste a suspicious SMS or WhatsApp message to check it for scams: fake KYC updates, job offers, parcel fees, prizes, loan apps and UPI tricks. Or check a screenshot. Free, no account needed.",
+      "h1": "Is it a scam? Check here",
+      "intro": "Paste a message you got, or type a phone number, UPI ID or link. We check the wording, reports from people, scam databases and warning signs in links, then tell you what to do.",
+      "sitemap": { "priority": "0.9", "changefreq": "weekly" }
+    },
+    "/app/lookup": {
+      "title": "Look Up a Phone Number, UPI ID or Link for Scam Reports · ScamShield",
+      "description": "Before you call back, pay or click: see if other people reported a phone number, UPI ID or link as a scam, and whether it's listed in scam databases. Free scam number lookup for India.",
+      "h1": "Look up a number, UPI ID or link",
+      "intro": "See if other people reported it as a scam before you call back, pay or click. Good times to look something up: a missed call from an unknown number, before you pay a UPI ID from a stranger, or before you open a link someone sent you.",
+      "sitemap": { "priority": "0.9", "changefreq": "weekly" }
+    },
+    "/help": {
+      "title": "Scam Help and Safety Tips for India: What to Do If You Were Scammed · ScamShield",
+      "description": "Lost money to a scam? Call 1930 or report at cybercrime.gov.in right away. Plain advice on UPI, KYC, job, parcel and loan-app scams, and how to stay safe.",
+      "h1": "Help and safety",
+      "intro": "If you lost money, call the national cyber crime helpline 1930 or report at cybercrime.gov.in as soon as possible: the sooner you report, the better the chance of getting money back. Never share your OTP, UPI PIN or password with anyone.",
+      "sitemap": { "priority": "0.7", "changefreq": "monthly" }
+    },
+    "/accuracy": {
+      "title": "How Accurate Is ScamShield? Test Results · ScamShield",
+      "description": "How well ScamShield spots scam messages and fake links, measured on real examples, including how often it raises a false alarm on normal messages.",
+      "h1": "How accurate is it?",
+      "intro": "We measure how well ScamShield spots scam messages and fake links on real examples, and how often it wrongly warns about a normal message.",
+      "sitemap": { "priority": "0.5", "changefreq": "monthly" }
+    },
+    "/privacy": {
+      "title": "Privacy Policy · ScamShield",
+      "description": "What ScamShield stores and what it doesn't: messages you check are not saved, and screenshots are read on your own device.",
+      "h1": "Privacy policy",
+      "intro": "Messages you check are not saved. Screenshots are read on your own device and never uploaded.",
+      "sitemap": { "priority": "0.3", "changefreq": "yearly" }
+    },
+    "/terms": {
+      "title": "Terms of Use · ScamShield",
+      "description": "The terms for using ScamShield, a free scam checker for India.",
+      "h1": "Terms of use",
+      "intro": "The terms for using ScamShield.",
+      "sitemap": { "priority": "0.3", "changefreq": "yearly" }
+    }
+  },
+  "noindex": ["/login", "/register", "/forgot-password", "/reset-password", "/app/report", "/app/reports", "/app/settings"]
+}
