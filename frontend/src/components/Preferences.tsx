@@ -30,8 +30,12 @@ export function Preferences({ align = 'right', compact = false }: { align?: 'lef
         <span className={clsx(compact && 'sr-only sm:not-sr-only')}>{current.name}</span>
         <span className={clsx('text-ink-3', compact && 'hidden sm:inline')} aria-hidden>· A</span>
       </summary>
-      <div className={clsx('absolute z-50 mt-2 w-[min(18rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-3 shadow-pop',
-        align === 'right' ? 'right-0' : 'left-0')}>
+      {/* In the phone top bar the button sits mid-screen, so the menu spans the screen width there instead of
+          hanging off the left edge */}
+      <div className={clsx('z-50 rounded-xl border border-line bg-surface p-3 shadow-pop',
+        compact ? 'fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:top-auto sm:mt-2 sm:w-72' : 'absolute mt-2 w-[min(18rem,calc(100vw-2rem))]',
+        compact && (align === 'right' ? 'sm:right-0' : 'sm:left-0'),
+        !compact && (align === 'right' ? 'right-0' : 'left-0'))}>
         <p className="px-1 text-xs font-semibold tracking-[0.06em] text-ink-3 uppercase">{t('pref.language')}</p>
         <ul className="mt-1 grid grid-cols-2 gap-1" role="listbox" aria-label={t('pref.language')}>
           {LANGUAGES.map((l) => (
