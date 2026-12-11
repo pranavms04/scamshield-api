@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.core.config import get_settings
+from app.core.net import client_ip
 from app.core.security import create_access_token, generate_api_key, hash_password, verify_password
 from app.db.session import get_db
 from app.models import ApiKey, User
@@ -104,7 +105,7 @@ async def login(
     Also sets an HttpOnly refresh cookie so the website can keep this device signed in (see app/services/sessions.py)."""
     column, value = _login_identifier(username.strip())
     guard_keys = (f"acct:{column}:{value}",)
-    ip_keys = (f"ip:{request.client.host if request.client else 'unknown'}",)
+    ip_keys = (f"ip:{client_ip(request)}",)
     request.app.state.login_guard.check(*guard_keys)
     request.app.state.login_ip_guard.check(*ip_keys)
 

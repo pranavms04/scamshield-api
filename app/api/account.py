@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.auth import _validation_error, issue_token, personal_info_in_password
 from app.api.deps import get_current_user
 from app.core.config import get_settings
+from app.core.net import client_ip
 from app.core.security import generate_reset_token, hash_api_key, hash_password, verify_password
 from app.db.session import get_db
 from app.models import ApiKey, CheckLog, Feedback, PasswordResetToken, RefreshToken, Report, User
@@ -42,7 +43,7 @@ async def site_info():
 async def forgot_password(payload: ForgotPassword, request: Request, background: BackgroundTasks,
                           db: AsyncSession = Depends(get_db)):
     """Email a one-time reset link. Always gives the same answer, so nobody can use it to find out who has an account."""
-    ip = request.client.host if request.client else "unknown"
+    ip = client_ip(request)
     request.app.state.reset_ip_limiter.hit(f"ip:{ip}")
     # Max 3 emails per address per hour (counted whether or not the account exists, so it reveals nothing)
     guard = request.app.state.reset_email_guard
@@ -70,7 +71,7 @@ async def forgot_password(payload: ForgotPassword, request: Request, background:
 async def reset_password(payload: ResetPassword, request: Request, background: BackgroundTasks,
                          db: AsyncSession = Depends(get_db)):
     """Set a new password with the link from the email. Signs the account out on every device."""
-    request.app.state.reset_ip_limiter.hit(f"ip:{request.client.host if request.client else 'unknown'}")
+    request.app.state.reset_ip_limiter.hit(f"ip:{client_ip(request)}")
     row = (await db.execute(select(PasswordResetToken)
                             .where(PasswordResetToken.token_hash == hash_api_key(payload.token)))).scalar_one_or_none()
     now = datetime.now(UTC)

@@ -5,6 +5,7 @@ from sqlalchemy import Integer, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_optional_user, require_role
+from app.core.net import client_ip
 from app.db.session import get_db
 from app.models import Feedback, User
 from app.models.enums import FeedbackCategory, Role
@@ -17,7 +18,7 @@ router = APIRouter(prefix="/v1/feedback", tags=["feedback"])
 async def send_feedback(payload: FeedbackCreate, request: Request, user: User | None = Depends(get_optional_user),
                         db: AsyncSession = Depends(get_db)):
     """Send remarks about the website. Works signed in or as a guest (guests are rate-limited by IP)."""
-    who = f"user:{user.id}" if user else f"ip:{request.client.host if request.client else 'unknown'}"
+    who = f"user:{user.id}" if user else f"ip:{client_ip(request)}"
     request.app.state.feedback_limiter.hit(who)  # 429 if someone floods the form
     fb = Feedback(
         user_id=user.id if user else None,

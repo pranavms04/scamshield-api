@@ -39,6 +39,11 @@ class Settings(BaseSettings):
 
     # Hosting
     cors_origins: list[str] = ["*"]  # e.g. ["https://scamshield.example.in"]; not needed when the web app is served by this API
+    # Reverse proxies in front of the app. Per-IP rate limits and the login/reset guards read the real client IP from
+    # the last N entries of X-Forwarded-For; set to the number of trusted proxies (1 on Render, behind Caddy/nginx).
+    # 0 (dev) trusts no header and uses the socket peer. Never leave this larger than your actual proxy depth, or
+    # callers can spoof their IP and bypass the limits.
+    trusted_proxy_hops: int = 0
     web_dist_dir: str = "frontend/dist"  # built React app; served at / when the folder exists
     docs_enabled: bool = True  # Swagger UI at /docs
     check_cache_seconds: int = 300
@@ -95,6 +100,9 @@ class Settings(BaseSettings):
         # Render (and some other hosts) tell the app its public address; use it for email links if PUBLIC_URL isn't set
         if self.public_url == "http://localhost:5173" and os.getenv("RENDER_EXTERNAL_URL"):
             self.public_url = os.environ["RENDER_EXTERNAL_URL"]
+        # On Render there's exactly one proxy in front; trust one hop unless the operator set it explicitly.
+        if os.getenv("TRUSTED_PROXY_HOPS") is None and os.getenv("RENDER_EXTERNAL_URL"):
+            self.trusted_proxy_hops = 1
         return self
 
     @property

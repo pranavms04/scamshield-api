@@ -100,7 +100,11 @@ SECURITY_HEADERS = {
 
 @app.middleware("http")
 async def request_logging(request: Request, call_next):
-    request_id = request.headers.get("X-Request-ID", uuid.uuid4().hex[:12])
+    # Echo a caller-supplied request id for tracing, but only safe characters and a sane length (it's reflected into
+    # the response header and the logs): anything else gets our own generated id.
+    raw_rid = request.headers.get("X-Request-ID", "")
+    rid_ok = 0 < len(raw_rid) <= 64 and raw_rid.isascii() and raw_rid.replace("-", "").replace("_", "").isalnum()
+    request_id = raw_rid if rid_ok else uuid.uuid4().hex[:12]
     started = time.perf_counter()
     response = await call_next(request)
     response.headers["X-Request-ID"] = request_id

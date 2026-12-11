@@ -19,6 +19,10 @@ services:
     envVars:
       - key: ENVIRONMENT
         value: prod
+      # Render puts one proxy in front; read the real client IP from the last X-Forwarded-For entry so per-IP rate
+      # limits and the login guard can't be bypassed with a spoofed header. (The app also auto-detects this on Render.)
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
       - key: DATABASE_URL
         fromDatabase: { name: scamshield-db, property: connectionString }
       - key: JWT_SECRET

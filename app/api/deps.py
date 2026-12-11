@@ -7,6 +7,7 @@ from fastapi.security import APIKeyHeader, OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.net import client_ip
 from app.core.security import decode_access_token, hash_api_key
 from app.db.session import get_db
 from app.models import ApiKey, User
@@ -105,6 +106,6 @@ async def get_client_or_guest(
     still a 401, so a signed-in browser refreshes its session instead of silently becoming a guest."""
     if api_key or token:
         return await get_client(request, api_key, token, db)
-    client = Client(id=f"guest:{request.client.host if request.client else 'unknown'}")
+    client = Client(id=f"guest:{client_ip(request)}")
     request.app.state.guest_limiter.hit(client.id)
     return client

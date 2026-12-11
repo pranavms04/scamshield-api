@@ -27,6 +27,7 @@ services:
       db: {condition: service_healthy}
     environment:
       ENVIRONMENT: prod
+      TRUSTED_PROXY_HOPS: "1"         # Caddy is the single proxy in front; read the real client IP from X-Forwarded-For
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-scamshield}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-scamshield}
       AUTO_CREATE_TABLES: "false"
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env.production}
